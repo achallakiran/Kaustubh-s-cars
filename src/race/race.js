@@ -100,6 +100,11 @@ export function createRace(ctx, stageId) {
     c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * 12); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
     c.lat += c.vLat * dt;
     if (Math.abs(c.lat) > LAT_MAX) { const sg = Math.sign(c.lat); if (c.vLat * sg > 0) { if (c.vLat * sg > 3 && !c.ai) Audio.tone(200, 0.05, 'square', 0.1); c.vLat = -c.vLat * 0.15; } c.lat = sg * LAT_MAX; c.v *= 1 - 0.12 * dt; if (c.v > 4) spark(c, sg); }
+    if (!c.ai) {   // resting on the rail with no steering: after half a second ease back in to 2 m from it
+      if (Math.abs(c.lat) >= LAT_MAX - 0.02 && Math.abs(steer) < 0.15) c.railT = (c.railT || 0) + dt; else if (!c.resc) c.railT = 0;
+      if (c.railT > 0.5) c.resc = true;
+      if (c.resc) { if (Math.abs(steer) > 0.15 || Math.abs(c.lat) < LAT_MAX - 2) { c.resc = false; c.railT = 0; } else c.lat -= Math.sign(c.lat) * 3.5 * dt; }
+    }
     // jumping / air
     const road = hasRoad(u);
     if (!c.air && wantJump && road) { c.vy = 9.5; c.air = true; Audio.tone(520, 0.12, 'sine', 0.3, 300); }
@@ -118,7 +123,7 @@ export function createRace(ctx, stageId) {
   function ai(c, dt) {
     c.tChange -= dt; if (c.tChange <= 0) { c.target = (Math.random() * 2 - 1) * (LAT_MAX - 0.5); c.tChange = 1.5 + Math.random() * 2.5; }
     let tgt = c.target;
-    for (const o of cars) if (o !== c && o.s > c.s && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
+    for (const o of cars) if (o !== c && o.s > c.s - 3.5 && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
     const steer = clamp((clamp(tgt, -LAT_MAX, LAT_MAX) - c.lat) * 1.6, -1, 1);
     const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
     c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = c.hold > 0 && c.boost > 0.05;
@@ -129,7 +134,9 @@ export function createRace(ctx, stageId) {
   function collide() {
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { const a = cars[i], b = cars[j];
       const ds = a.s - b.s, dl = a.lat - b.lat; if (Math.abs(ds) < 2.7 && Math.abs(dl) < 1.75 && Math.abs(a.yOff - b.yOff) < 1.2) {
-        const push = (1.75 - Math.abs(dl)) * 0.5, sg = dl >= 0 ? 1 : -1; a.lat = clamp(a.lat + push * sg, -LAT_MAX, LAT_MAX); b.lat = clamp(b.lat - push * sg, -LAT_MAX, LAT_MAX);
+        const mv = Math.min((1.75 - Math.abs(dl)) * 7 * (1 / 60), 0.14), sg = dl >= 0 ? 1 : -1; let pa = mv * sg, pb = -mv * sg;   // gentle side push; whoever is against the rail doesn't absorb it
+        if (Math.abs(a.lat + pa) > LAT_MAX) { pb *= 2; pa = 0; } if (Math.abs(b.lat + pb) > LAT_MAX) { pa *= 2; pb = 0; }
+        a.lat = clamp(a.lat + pa, -LAT_MAX, LAT_MAX); b.lat = clamp(b.lat + pb, -LAT_MAX, LAT_MAX);
         if (Math.abs(dl) < 1.2) { const rear = ds < 0 ? a : b, front = ds < 0 ? b : a; rear.v = Math.min(rear.v, front.v * 0.97); if (rear === player || front === player) Audio.tone(140, 0.06, 'square', 0.15); } } }
   }
 
