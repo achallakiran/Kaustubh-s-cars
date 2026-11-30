@@ -1,0 +1,63 @@
+/* Fixed 1280x720 stage scaled to the window (see core/scale.js). Nothing here may react to zoom or double tap. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#12091f;overscroll-behavior:none;touch-action:none;position:fixed;width:100%;
+  font-family:'Arial Rounded MT Bold','Trebuchet MS','Segoe UI',system-ui,sans-serif}
+#wrap{position:fixed;inset:0;background:#12091f;overflow:hidden;touch-action:none}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:#cfeedd;touch-action:none}
+#view{position:absolute;inset:0;width:1280px;height:720px;display:block}
+#ui,#fade{position:absolute;inset:0}
+#ui{pointer-events:none}
+#ui>*{pointer-events:auto}
+#fade{background:#12091f;opacity:0;pointer-events:none;transition:opacity .28s ease}
+#fade.on{opacity:1;pointer-events:auto}
+#rotate{position:fixed;inset:0;z-index:9999;background:#12091f;color:#ffe9b0;display:none;place-items:center;text-align:center;font-size:20px}
+#rotate .phone{width:54px;height:92px;border:5px solid #ffe9b0;border-radius:12px;margin:0 auto 18px;animation:rot 2.2s ease-in-out infinite}
+@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+body.portrait #rotate{display:grid}
+
+/* ---------- title screen ---------- */
+.title{position:absolute;inset:0}
+.logo{position:absolute;left:44px;top:26px;width:640px}
+.logo .eyebrow{font:800 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.22em;color:#fff;text-shadow:0 2px 0 #7b4fd0;margin:0 0 8px 6px}
+.logo .row{display:flex;gap:4px;margin:0 0 8px}
+.logo .tile{display:grid;place-items:center;width:56px;height:62px;border-radius:12px;color:#fff;font-size:42px;font-weight:900;
+  text-shadow:0 3px 0 rgba(0,0,0,.25);box-shadow:0 6px 0 rgba(0,0,0,.22),inset 0 -6px 0 rgba(0,0,0,.12);animation:bob 2.4s ease-in-out infinite}
+.logo .row.two .tile{width:62px;height:68px;font-size:48px}
+.logo .tile.gap{visibility:hidden;width:10px}
+.logo .tag{font:700 20px/1.2 inherit;color:#fff;text-shadow:0 2px 0 #7b4fd0;margin:12px 0 0 6px}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
+.menu{position:absolute;right:56px;top:210px;width:360px;display:grid;gap:16px}
+.btn{position:relative;display:flex;align-items:center;gap:14px;height:76px;padding:0 24px;border:0;border-radius:22px;color:#fff;font:inherit;font-size:28px;font-weight:900;
+  letter-spacing:.02em;text-align:left;cursor:pointer;box-shadow:0 8px 0 rgba(0,0,0,.25),0 14px 20px rgba(0,0,0,.18);transition:transform .12s;animation:pop .5s backwards}
+.btn:hover{transform:translateY(-3px) scale(1.03)}
+.btn:active,.btn.press{transform:translateY(6px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.btn i{font-style:normal;font-size:34px;width:42px;text-align:center}
+.btn small{display:block;font-size:13px;font-weight:700;opacity:.85;letter-spacing:.04em;margin-top:2px}
+.btn.play{background:#ff5d73}.btn.box{background:#ff9a3c}.btn.ward{background:#7b4fd0}.btn.set{background:#2aa8d0}
+.btn:nth-child(2){animation-delay:.08s}.btn:nth-child(3){animation-delay:.16s}.btn:nth-child(4){animation-delay:.24s}
+@keyframes pop{from{transform:translateX(120px) scale(.8);opacity:0}}
+.studio{position:absolute;left:44px;bottom:26px;font:800 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#fff;text-shadow:0 2px 0 #7b4fd0}
+.build{position:absolute;right:20px;bottom:14px;font:700 12px/1 ui-monospace,Menlo,monospace;color:#ffffffcc}
+.toast{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:#2a1a4a;color:#fff;padding:14px 26px;border-radius:18px;font-size:20px;font-weight:800;box-shadow:0 8px 0 rgba(0,0,0,.25);animation:pop2 .3s}
+@keyframes pop2{from{transform:translateX(-50%) translateY(30px);opacity:0}}
+.panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:26px 30px;border-radius:28px;background:#fff7e6;box-shadow:0 12px 0 rgba(0,0,0,.25);color:#3a1f66;animation:pop2 .25s}
+.panel h2{margin:0 0 14px;font-size:34px}
+.panel .opt{display:flex;align-items:center;justify-content:space-between;height:60px;margin:10px 0;padding:0 20px;border:0;border-radius:18px;background:#ffd9a0;color:#3a1f66;font:inherit;font-size:22px;font-weight:900;width:100%;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.panel .opt:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.panel .opt b{background:#fff;padding:6px 16px;border-radius:14px;font-size:18px}
+.panel .close{background:#ff5d73;color:#fff;justify-content:center}
+
+/* ---------- controls test / in-game touch controls ---------- */
+.stick{position:absolute;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.22);border:4px solid rgba(255,255,255,.6);pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.stick i{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.pads{position:absolute;right:30px;bottom:30px;width:300px;height:260px;--cs:1}
+.pad{position:absolute;display:grid;place-items:center;border-radius:50%;border:0;color:#fff;font:inherit;font-weight:900;font-size:17px;letter-spacing:.04em;box-shadow:0 7px 0 rgba(0,0,0,.28);opacity:.92;touch-action:none}
+.pad.down{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.28);filter:brightness(1.15)}
+.pad.jump{right:0;bottom:90px;width:calc(104px*var(--cs));height:calc(104px*var(--cs));background:#2ecc71}
+.pad.boost{right:120px;bottom:0;width:calc(112px*var(--cs));height:calc(112px*var(--cs));background:#ff8a1f}
+.pad.brake{right:0;bottom:0;width:calc(84px*var(--cs));height:calc(84px*var(--cs));background:#e63946}
+.pad.use{right:120px;bottom:130px;width:calc(92px*var(--cs));height:calc(92px*var(--cs));background:#7b4fd0}
+.dbg{position:absolute;left:20px;top:16px;color:#fff;font:700 14px/1.5 ui-monospace,Menlo,monospace;background:#0008;padding:10px 14px;border-radius:12px;white-space:pre;pointer-events:none}
+.backbtn{position:absolute;right:20px;top:16px;height:52px;padding:0 22px;border:0;border-radius:16px;background:#ff5d73;color:#fff;font:inherit;font-size:20px;font-weight:900;box-shadow:0 5px 0 rgba(0,0,0,.25);cursor:pointer}
+.stub{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;color:#fff;text-shadow:0 3px 0 #7b4fd0}
+.stub h2{font-size:46px;margin:0 0 8px}.stub p{font-size:22px;margin:0;font-weight:700}
