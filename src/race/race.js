@@ -5,6 +5,7 @@ import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
 import { sampleAt, LAPLEN, TABLE, TW, GAP, zoneAt, hasRoad, startDist, BOOST_PADS } from './track.js';
 import { makeMonkey, makeClown, makeSoldier, makeDuckie, seatChar } from '../voxel/characters.js';
+import { createObjects, ITEMS } from './items.js';
 import { buildToyStage } from '../stages/toy.js';
 const THREE = window.THREE;
 const LAPS = 4, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE = 1.5;
@@ -36,18 +37,21 @@ export function createRace(ctx, stageId) {
   RIVALS.forEach((r, i) => addCar(r[0], r[1], true, r[2], [0, 1, 2, 3][i]));
   const pv = Save.data.car === 'hoppy' ? 1 : 1; const VMAX = 10.5, VBOOST = 19, ACC = 2.6;
 
+  let objsApi = null; /* created after HUD */
+
   /* ---------- HUD ---------- */
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
   const q = s => hud.querySelector(s), lapEl = q('.lap'), tmEl = q('.tm'), posEl = q('.rp b'), bar = q('.rb i'), cdEl = q('.cd'), mm = q('.mm').getContext('2d');
   const pads = document.createElement('div'); pads.className = 'pads'; pads.style.setProperty('--cs', [0.85, 1, 1.2][Save.settings.controls]);
-  pads.innerHTML = '<button class="pad jump">JUMP</button><button class="pad boost">BOOST</button><button class="pad brake">BRAKE</button>'; ui.appendChild(pads);
-  [['jump', '.jump'], ['boost', '.boost'], ['brake', '.brake']].forEach(([n, s]) => bindPad(pads.querySelector(s), n));
+  pads.innerHTML = '<button class="pad use">ITEM</button><button class="pad jump">JUMP</button><button class="pad boost">BOOST</button><button class="pad brake">BRAKE</button>'; ui.appendChild(pads);
+  [['use', '.use'], ['jump', '.jump'], ['boost', '.boost'], ['brake', '.brake']].forEach(([n, s]) => bindPad(pads.querySelector(s), n));
   // minimap
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; TABLE.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
   const mmS = Math.min(150 / (bx1 - bx0), 90 / (bz1 - bz0)), mmX = x => 10 + (x - bx0) * mmS, mmY = z => 10 + (z - bz0) * mmS;
   const mmTrack = document.createElement('canvas'); mmTrack.width = 170; mmTrack.height = 110; { const x = mmTrack.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); TABLE.forEach((p, i) => i ? x.lineTo(mmX(p.x), mmY(p.z)) : x.moveTo(mmX(p.x), mmY(p.z))); x.closePath(); x.stroke(); }
+  const itm = document.createElement('div'); itm.className = 'itm'; hud.appendChild(itm);
   const sl = document.createElement('div'); sl.className = 'sl'; hud.prepend(sl);
   const pause = q('.rpause'); let paused = false, panel = null;
   const showPanel = html => { panel = document.createElement('div'); panel.className = 'panel rpanel'; panel.innerHTML = html; ui.appendChild(panel); return panel; };
@@ -68,7 +72,7 @@ export function createRace(ctx, stageId) {
     const gy = p.y + c.yOff; c.mesh.g.position.set(p.x + p.lx * l, gy, p.z + p.lz * l);
     const trackYaw = Math.atan2(p.tx, p.tz), phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1;
     c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
-    c.mesh.g.rotation.set(0, c.yaw, 0, 'YXZ'); c.fy = c.yaw;
+    if (c.stun > 0) c.spinA += dt * 11; else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
     const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
     T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
     if (dt > 0) { fxT += 0; if (c.boostT > 0 && (!c.ai || Math.random() < 0.4)) { const fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw); fx.emit(c.px - fx0 * 2.2 * c.sc / 1.5, c.py + 0.8, c.pz - fz0 * 2.2 * c.sc / 1.5, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28 * c.sc / 1.5, 0.4, 0); }
@@ -79,6 +83,7 @@ export function createRace(ctx, stageId) {
   function step(c, steer, wantJump, wantBoost, wantBrake, dt) {
     const d = startDist + c.s, u = (((d % LAPLEN) + LAPLEN) % LAPLEN) / LAPLEN, dd = ((d % LAPLEN) + LAPLEN) % LAPLEN, z = zoneAt(u);
     if (c.pen > 0) { c.pen -= dt; c.v = 0; return; }
+    if (c.stun > 0) { c.stun -= dt; steer = 0; wantJump = false; wantBoost = false; wantBrake = false; c.boostT = 0; if (c.v > 3) c.v = 3; }
     // boost
     if (wantBoost && c.boost > 0.04 && c.boostT <= 0.05) { c.boost -= dt * 0.3; c.boostT = Math.max(c.boostT, 0.15); if (c.boost < 0) c.boost = 0; }
     if (c.boostT > 0) c.boostT -= dt;
@@ -116,7 +121,8 @@ export function createRace(ctx, stageId) {
     const steer = clamp((clamp(tgt, -LAT_MAX, LAT_MAX) - c.lat) * 1.6, -1, 1);
     const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
     c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = c.hold > 0 && c.boost > 0.05;
-    step(c, steer, false, wantB, false, dt);
+    let jmp = false; if (c.air === false) for (const b of objsApi.balls) { const dz = ((b.d - (startDist + c.s)) % LAPLEN + LAPLEN) % LAPLEN; if (dz > 3 && dz < 8 && Math.abs(b.lat - c.lat) < 2.4) { if (c.jc !== b) { c.jc = b; c.jy = Math.random() < 0.55 * c.skill; } jmp = c.jy; } }
+    step(c, steer, jmp, wantB, false, dt);
   }
 
   function collide() {
@@ -157,11 +163,14 @@ export function createRace(ctx, stageId) {
     const tf = 54 + clamp(c.v - 9, 0, 10) * 1.8 + (c.boostT > 0 ? 6 : 0); fov += (tf - fov) * Math.min(1, dt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
 
+  objsApi = createObjects({ root, cars, fx, latMax: LAT_MAX });
+  let simT = 0;
   /* ---------- main update ---------- */
   cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();
   function hudUpdate() {
     const t = Math.max(0, clock); tmEl.textContent = fmt(t); lapEl.textContent = 'LAP ' + Math.min(LAPS, player.lap) + '/' + LAPS;
     const r = ranks().indexOf(player) + 1; posEl.textContent = ord(r); bar.style.width = (player.boost * 100) + '%'; bar.parentElement.classList.toggle('on', player.boostT > 0);
+    itm.textContent = player.item ? ITEMS[player.item][0] : ''; itm.classList.toggle('has', !!player.item);
     mm.clearRect(0, 0, 170, 110); mm.drawImage(mmTrack, 0, 0);
     for (const c of cars) { mm.fillStyle = c === player ? '#ff3b5c' : '#2b5cff'; mm.beginPath(); mm.arc(mmX(c.px), mmY(c.pz), c === player ? 5 : 3.5, 0, 6.283); mm.fill(); if (c === player) { mm.strokeStyle = '#fff'; mm.lineWidth = 2; mm.stroke(); } }
   }
@@ -178,7 +187,7 @@ export function createRace(ctx, stageId) {
         if (racing) {
           step(player, Input.ax, Input.pressed.jump || Input.held.jump, Input.held.boost, Input.held.brake, dt);
           for (const c of cars) if (c.ai) ai(c, dt);
-          collide();
+          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true);
         } else for (const c of cars) if (c.fin && c.ai) { c.v *= 0.98; c.s += c.v * dt; }
         for (const c of cars) {
           const lapNow = Math.floor(c.s / LAPLEN) + 1;
@@ -192,6 +201,6 @@ export function createRace(ctx, stageId) {
       updateCamera(dt); hudUpdate();
     },
     get dbg() { return { cars, state, clock, player }; },
-    destroy() { scene.remove(root); scene.remove(stage.group); camera.fov = 40; camera.updateProjectionMatrix(); }
+    destroy() { objsApi.dispose(); scene.remove(root); scene.remove(stage.group); camera.fov = 40; camera.updateProjectionMatrix(); }
   };
 }
