@@ -38,6 +38,7 @@ export function createRace(ctx, stageId) {
   const pv = Save.data.car === 'hoppy' ? 1 : 1; const VMAX = 10.5, VBOOST = 19, ACC = 2.6;
 
   let objsApi = null; /* created after HUD */
+  let shakeT = 0, popTO = 0;
 
   /* ---------- HUD ---------- */
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
@@ -52,6 +53,8 @@ export function createRace(ctx, stageId) {
   const mmS = Math.min(150 / (bx1 - bx0), 90 / (bz1 - bz0)), mmX = x => 10 + (x - bx0) * mmS, mmY = z => 10 + (z - bz0) * mmS;
   const mmTrack = document.createElement('canvas'); mmTrack.width = 170; mmTrack.height = 110; { const x = mmTrack.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); TABLE.forEach((p, i) => i ? x.lineTo(mmX(p.x), mmY(p.z)) : x.moveTo(mmX(p.x), mmY(p.z))); x.closePath(); x.stroke(); }
   const itm = document.createElement('div'); itm.className = 'itm'; hud.appendChild(itm);
+  const itmName = document.createElement('div'); itmName.className = 'itmn'; hud.appendChild(itmName);
+  const popTxt = document.createElement('div'); popTxt.className = 'pop'; hud.appendChild(popTxt);
   const sl = document.createElement('div'); sl.className = 'sl'; hud.prepend(sl);
   const pause = q('.rpause'); let paused = false, panel = null;
   const showPanel = html => { panel = document.createElement('div'); panel.className = 'panel rpanel'; panel.innerHTML = html; ui.appendChild(panel); return panel; };
@@ -72,7 +75,7 @@ export function createRace(ctx, stageId) {
     const gy = p.y + c.yOff; c.mesh.g.position.set(p.x + p.lx * l, gy, p.z + p.lz * l);
     const trackYaw = Math.atan2(p.tx, p.tz), phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1;
     c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
-    if (c.stun > 0) c.spinA += dt * 11; else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
+    if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
     const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
     T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
     if (dt > 0) { fxT += 0; if (c.boostT > 0 && (!c.ai || Math.random() < 0.4)) { const fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw); fx.emit(c.px - fx0 * 2.2 * c.sc / 1.5, c.py + 0.8, c.pz - fz0 * 2.2 * c.sc / 1.5, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28 * c.sc / 1.5, 0.4, 0); }
@@ -89,7 +92,7 @@ export function createRace(ctx, stageId) {
     if (c.boostT > 0) c.boostT -= dt;
     const boosting = c.boostT > 0;
     let vmax = VMAX * c.skill * (c.ai ? diff.pace : 1) * (z ? (z.k === 'shag' ? 0.74 : z.k === 'goo' ? 0.62 : 1) : 1);
-    if (boosting) vmax = VBOOST * (c.ai ? 0.95 : 1);
+    if (boosting) vmax = VBOOST * (c.ai ? 0.95 : 1) * (c.mega > 0 ? 1.22 : 1);
     if (c.ai) vmax *= c.rubber || 1;
     let a = (vmax - c.v) * (boosting ? 5.5 : ACC) * 0.6; if (c.v > vmax) a = (vmax - c.v) * 1.4;
     if (wantBrake) a = c.v > 0.5 ? -16 : -3;
@@ -166,19 +169,21 @@ export function createRace(ctx, stageId) {
     const cx = Math.sin(camYaw), cz = Math.cos(camYaw), back = 11.5 + Math.max(0, c.v - 8) * 0.28, up = 6.2;
     const tx = c.px - cx * back, ty = c.py + up, tz = c.pz - cz * back;
     if (camPos.lengthSq() === 0) camPos.set(tx, ty, tz); const k = Math.min(1, dt * 7); camPos.x += (tx - camPos.x) * k; camPos.y += (ty - camPos.y) * Math.min(1, dt * 5); camPos.z += (tz - camPos.z) * k;
-    camera.position.copy(camPos); if (c.boostT > 0) camera.position.add(wp.set((Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22)); camLook.set(c.px + cx * 7, c.py + 1.2, c.pz + cz * 7); camera.lookAt(camLook);
+    camera.position.copy(camPos); if (shakeT > 0) { shakeT -= 1 / 60; camera.position.add(wp.set((Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9)); } if (c.boostT > 0) camera.position.add(wp.set((Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22)); camLook.set(c.px + cx * 7, c.py + 1.2, c.pz + cz * 7); camera.lookAt(camLook);
     const sp = clamp((c.v - 10) / 9, 0, 1); sl.style.opacity = sp * 0.9; sl.style.transform = 'rotate(' + (Math.random() * 6) + 'deg) scale(' + (1.25 + (c.boostT > 0 ? .25 : 0)) + ')';
     const tf = 54 + clamp(c.v - 9, 0, 10) * 1.8 + (c.boostT > 0 ? 6 : 0); fov += (tf - fov) * Math.min(1, dt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
 
-  objsApi = createObjects({ root, cars, fx, latMax: LAT_MAX });
+  objsApi = createObjects({ root, cars, fx, latMax: LAT_MAX, onHit: (c, kind, txt) => { if (c === player || kind === 'shoe' && c === player) { shakeT = kind === 'shoe' ? 0.2 : 0.5; popTxt.textContent = txt; popTxt.className = 'pop show k-' + kind; popTO = 0.9; } } });
+  if (ctx.renderer) objsApi.warm(ctx.renderer, scene, camera);
   let simT = 0;
   /* ---------- main update ---------- */
   cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();
   function hudUpdate() {
     const t = Math.max(0, clock); tmEl.textContent = fmt(t); lapEl.textContent = 'LAP ' + Math.min(LAPS, player.lap) + '/' + LAPS;
     const r = ranks().indexOf(player) + 1; posEl.textContent = ord(r); bar.style.width = (player.boost * 100) + '%'; bar.parentElement.classList.toggle('on', player.boostT > 0);
-    itm.textContent = player.item ? ITEMS[player.item][0] : ''; itm.classList.toggle('has', !!player.item);
+    itm.textContent = player.item ? ITEMS[player.item][0] : ''; itm.classList.toggle('has', !!player.item); itmName.textContent = player.item ? ITEMS[player.item][1] + ' - ' + ITEMS[player.item][2] : '';
+    if (popTO > 0) { popTO -= 1 / 60; if (popTO <= 0) popTxt.className = 'pop'; }
     mm.clearRect(0, 0, 170, 110); mm.drawImage(mmTrack, 0, 0);
     for (const c of cars) { mm.fillStyle = c === player ? '#ff3b5c' : '#2b5cff'; mm.beginPath(); mm.arc(mmX(c.px), mmY(c.pz), c === player ? 5 : 3.5, 0, 6.283); mm.fill(); if (c === player) { mm.strokeStyle = '#fff'; mm.lineWidth = 2; mm.stroke(); } }
   }
@@ -195,7 +200,7 @@ export function createRace(ctx, stageId) {
         if (racing) {
           step(player, Input.ax, Input.pressed.jump || Input.held.jump, Input.held.boost, Input.held.brake, dt);
           for (const c of cars) if (c.ai) ai(c, dt);
-          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true);
+          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true); if (stage.update) stage.update(simT, player);
         } else for (const c of cars) if (c.fin && c.ai) { c.v *= 0.98; c.s += c.v * dt; }
         for (const c of cars) {
           const lapNow = Math.floor(c.s / LAPLEN) + 1;

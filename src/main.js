@@ -26,7 +26,7 @@ function go(next) {
   setTimeout(() => {
     if (state) state.destroy(); ui.querySelectorAll(':scope > :not(.stick)').forEach(n => n.remove());
     scene = new THREE.Scene(); name = next;
-    const ctx = { scene, camera, ui, go, toast };
+    const ctx = { scene, camera, ui, go, toast, renderer };
     if (next === 'title') state = createTitle(ctx);
     else if (next === 'house') state = createHouse(ctx);
     else if (next === 'stage:toy') state = createRace(ctx, 'toy');
@@ -66,4 +66,4 @@ const qs = new URLSearchParams(location.search);
   await playAdaIntro({ onTap: () => Audio.unlock() });
   go('title');
 })();
-window.__kcd = { go, Input, Save, get state() { return state; } };
+window.__kcd = { go, Input, Save, scene, camera, get state() { return state; } };

@@ -26,8 +26,8 @@ function makeClown() {
   B(legs, -3.2, 3, 2.1, 1.2, 1.2, 0.3, 0x4da6ff); B(legs, 1, 4, 2.1, 1.2, 1.2, 0.3, 0xffd23f);
   B(g, -4.4, 6, -3, 8.8, 7.4, 6.2, wh); [[-3, 8, 0xff4d6d], [1, 10.4, 0x4da6ff], [-1, 6.8, 0xffd23f], [2.6, 7.4, 0x7fd36b], [-3.4, 11.2, 0x4da6ff]].forEach(d => B(g, d[0], d[1], 3.2, 1.6, 1.6, 0.3, d[2]));
   ['0xff4d6d', '0xffd23f', '0x7fd36b', '0x4da6ff', '0xb388ff'].forEach((c, i) => B(g, -5.6 + i * 2.4, 13.4, -3.6, 2.4, 2, 7.2, +c));
-  for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 5.4 * V, 12 * V, 0); a.rotation.set(-0.4, 0, s * 0.9); g.add(a); B(a, -1.3, -6, -1.3, 2.6, 6.2, 2.6, wh); B(a, -1.7, -7.8, -1.7, 3.4, 2.2, 3.4, 0xffffff); }
-  const hd = new THREE.Group(); hd.position.y = 14.4 * V; g.add(hd);
+  for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 5.4 * V, 12 * V, 0); a.rotation.set(-0.4, 0, s * 0.9); g.add(a); (g.userData.arms = g.userData.arms || []).push(a); B(a, -1.3, -6, -1.3, 2.6, 6.2, 2.6, wh); B(a, -1.7, -7.8, -1.7, 3.4, 2.2, 3.4, 0xffffff); }
+  const hd = new THREE.Group(); hd.position.y = 14.4 * V; g.add(hd); g.userData.head = hd;
   B(hd, -5, 0, -4.4, 10, 8.6, 8.8, 0xfff1e6);
   for (let i = 0; i < 9; i++) { B(hd, -6.8 + (i % 3) * 0.2, 2 + (i * 7) % 6, -3 + (i % 3) * 3, 2.4, 2.4, 2.4, [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b][i % 4]); B(hd, 4.4 - (i % 3) * 0.2, 2 + (i * 5) % 6, -3 + (i % 3) * 3, 2.4, 2.4, 2.4, [0x4da6ff, 0x7fd36b, 0xff4d6d, 0xffd23f][i % 4]); }
   B(hd, -4, 8.2, -3, 8, 2, 6, 0xb388ff); B(hd, -2.4, 10, -1.8, 4.8, 2, 3.6, 0xff4d6d); B(hd, -0.8, 12, -0.6, 1.6, 1.6, 1.6, 0xffd23f);

@@ -1,5 +1,6 @@
 // Toy Town stage scenery (giant playroom floor) + road meshes built from the shared track data.
 import * as T from '../voxel/toolkit.js';
+import { buildCrowd } from './crowd.js';
 import { TP, TW, GAP, ZONES, zoneAt, BOOST_PADS, START_U, LAPLEN, hasRoad, UC1, UC2, BRIDGE_H } from '../race/track.js';
 const THREE = window.THREE;
 const { B, WB, CYL, SPH, M, BOX } = T;
@@ -77,6 +78,7 @@ export function buildToyStage(scene) {
   [[-126, -60, 4], [-126, 8, 3.4], [-126, 54, 4], [124, -52, 3.4], [124, 22, 4], [124, 62, 3.6], [20, -80, 5], [-44, -82, 3.6], [70, -82, 4], [-76, 80, 4], [8, 82, 4.4], [76, 80, 3.6]].forEach((t, i) => { const n = 3 + (i % 3); for (let k = 0; k < n; k++) T.abc(g, t[0] - t[2] / 2 + (k % 2) * 0.4, k * t[2], t[1] - t[2] / 2, t[2], [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff][(i + k) % 5], 'ABCDEFGH'[(i + k) % 8], k * 0.35); });
   T.balloons(g, -126, -22, 7); T.balloons(g, 124, -8, 6.5); T.balloons(g, 0, -84, 7);
   T.sparkles(g, 70, 0, 8, 0, [200, 26, 130]);
+  { const crowd = buildCrowd(g, [[46, -7, 17], [-46, -3, 8], [0, 0, 0.1], ...[[-126, -60], [-126, 8], [-126, 54], [124, -52], [124, 22], [124, 62], [20, -80], [-44, -82], [70, -82], [-76, 80], [8, 82], [76, 80]].map(q => [q[0], q[1], 8])]); o.update = (t, pl) => crowd.update(t, pl); o.crowdInfo = crowd.stands + ' stands'; }
   o.light = T.lights(scene, { pos: [-40, 90, 60], ext: 100, map: 2048, hemi: 0.62, amb: 0.2, sunI: 0.72 });
   return o;
 }
