@@ -61,3 +61,10 @@ body.portrait #rotate{display:grid}
 .backbtn{position:absolute;right:20px;top:16px;height:52px;padding:0 22px;border:0;border-radius:16px;background:#ff5d73;color:#fff;font:inherit;font-size:20px;font-weight:900;box-shadow:0 5px 0 rgba(0,0,0,.25);cursor:pointer}
 .stub{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;color:#fff;text-shadow:0 3px 0 #7b4fd0}
 .stub h2{font-size:46px;margin:0 0 8px}.stub p{font-size:22px;margin:0;font-weight:700}
+
+/* ---------- house hub ---------- */
+.padcard{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;min-width:360px;padding:16px 26px 18px;border-radius:26px;background:#fff7e6;color:#3a1f66;box-shadow:0 9px 0 rgba(0,0,0,.25);animation:pop2 .22s}
+.padcard .ct{font-size:30px;font-weight:900}.padcard .cs{font-size:16px;font-weight:700;opacity:.75}
+.padcard .cg{height:60px;min-width:220px;border:0;border-radius:18px;color:#fff;font:inherit;font-size:26px;font-weight:900;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.padcard .cg:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.where{position:absolute;left:20px;top:16px;padding:8px 18px;border-radius:14px;background:#2a1a4acc;color:#fff;font-size:18px;font-weight:800}

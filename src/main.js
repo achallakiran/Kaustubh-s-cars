@@ -6,6 +6,8 @@ import { Audio } from './core/audio.js';
 import { Save } from './core/save.js';
 import { playAdaIntro } from './vendor/ada-intro/ada-intro.js';
 import { createTitle } from './title/title.js';
+import { createHouse } from './house/house.js';
+import { STAGES } from './data/stages.js';
 const THREE = window.THREE;
 
 initScale(); lockZoom(); Save.load(); Audio.setEnabled(Save.settings.sound);
@@ -21,11 +23,12 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 function go(next) {
   fade.classList.add('on');
   setTimeout(() => {
-    if (state) state.destroy(); ui.innerHTML = ''; ui.appendChild(document.createElement('div')); ui.innerHTML = '';
-    initInput.__ = 0; scene = new THREE.Scene(); name = next;
+    if (state) state.destroy(); ui.querySelectorAll(':scope > :not(.stick)').forEach(n => n.remove());
+    scene = new THREE.Scene(); name = next;
     const ctx = { scene, camera, ui, go, toast };
     if (next === 'title') state = createTitle(ctx);
-    else state = createStub(ctx, next);
+    else if (next === 'house') state = createHouse(ctx);
+    else state = createStub(ctx, STAGES[next.split(':')[1]]?.name || next);
     fade.classList.remove('on');
   }, 300);
 }
@@ -35,8 +38,8 @@ function createStub(ctx, label) {
   import('./voxel/toolkit.js').then(T => { T.lights(scene, {}); const k = T.makeKid(); k.root.scale.setScalar(1.4); root.add(k.root); const c = T.makeCar('zoomy'); c.g.position.set(1.5, 0, 0); root.add(c.g); root.userData = { k, c }; });
   camera.position.set(0, 4, 9); camera.lookAt(0, 1.5, 0);
   const dbg = document.createElement('div'); dbg.className = 'dbg'; ui.appendChild(dbg);
-  const back = document.createElement('button'); back.className = 'backbtn'; back.textContent = 'TITLE'; back.onclick = () => go('title'); ui.appendChild(back);
-  const s = document.createElement('div'); s.className = 'stub'; s.innerHTML = '<h2>The house is coming next</h2><p>Joystick or WASD to test controls</p>'; ui.appendChild(s);
+  const back = document.createElement('button'); back.className = 'backbtn'; back.textContent = 'BACK HOME'; back.onclick = () => go('house'); ui.appendChild(back);
+  const s = document.createElement('div'); s.className = 'stub'; s.innerHTML = '<h2>'+label+'</h2><p>Race arrives in the next milestone</p>'; ui.appendChild(s);
   const pads = document.createElement('div'); pads.className = 'pads'; pads.style.setProperty('--cs', [0.85, 1, 1.2][Save.settings.controls]);
   pads.innerHTML = '<button class="pad jump">JUMP</button><button class="pad boost">BOOST</button><button class="pad brake">BRAKE</button>'; ui.appendChild(pads);
   [['jump', '.jump'], ['boost', '.boost'], ['brake', '.brake']].forEach(([n, q]) => bindPad(pads.querySelector(q), n));
@@ -56,8 +59,9 @@ const loop = createLoop({
 loop.start();
 const qs = new URLSearchParams(location.search);
 (async () => {
+  if (qs.has('start')) { Audio.unlock(); go(qs.get('start')); return; }
   if (qs.has('skipintro')) { Audio.unlock(); go('title'); return; }
   await playAdaIntro({ onTap: () => Audio.unlock() });
   go('title');
 })();
-window.__kcd = { go, Input, Save };
+window.__kcd = { go, Input, Save, get state() { return state; } };
