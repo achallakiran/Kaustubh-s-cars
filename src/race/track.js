@@ -1,7 +1,7 @@
 // Toy-stage figure-8 track: analytic curve + arc-length table. Distances are metres along one lap.
 // Long figure-8 with S-bends (about 430 m a lap). Centerline is a lemniscate plus a sinusoidal sideways offset.
-const TW = 14;                       // 6 lanes of about 2.3 m
-const AX = 72, AZ = 86, AMP = 7, KW = 5, BRIDGE_H = 9;
+const TW = 28;                       // 12 lanes of about 2.3 m
+const AX = 94, AZ = 112, AMP = 9, KW = 5, BRIDGE_H = 9;
 function base(t) {
   const s = Math.sin(t), c = Math.cos(t), d = 1 + s * s; const x = AX * c / d, z = AZ * s * c / d;
   const e = 1e-4, s2 = Math.sin(t + e), c2 = Math.cos(t + e), d2 = 1 + s2 * s2, s1 = Math.sin(t - e), c1 = Math.cos(t - e), d1 = 1 + s1 * s1;

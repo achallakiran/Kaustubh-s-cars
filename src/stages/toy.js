@@ -41,7 +41,7 @@ export function buildToyStage(scene) {
     let col = i % 2 ? 0x3f8cff : 0x5a9bff; const z = zoneAt(um); if (z) col = i % 2 ? z.c : tint(z.c, 1.08).getHex(); if (inBridge(um)) col = [0xff4d6d, 0xff8a1f, 0xffd23f, 0x7fd36b, 0x4da6ff, 0xb388ff][i % 6];
     slabs.push({ x: mx, y: my - 0.15, z: mz, yaw, pit, len: len + 0.06, col, w: TW });
     for (const s of [-1, 1]) rails.push({ x: mx + a.lx * s * (TW / 2 + 0.18), y: my + 0.12, z: mz + a.lz * s * (TW / 2 + 0.18), yaw, pit, len: len + 0.02, col: Math.floor(i / 2) % 2 ? 0xe63946 : 0xffffff });
-    if (i % 3 === 0 && !inBridge(um) && !zoneAt(um)) for (const k of [-2, -1, 0, 1, 2]) dash.push({ x: mx + a.lx * k * TW / 6, y: my + 0.02, z: mz + a.lz * k * TW / 6, yaw, pit, len: 1.2, col: 0xffffff, w: 0.16, h: 0.3 });
+    if (i % 3 === 0 && !inBridge(um) && !zoneAt(um)) for (const k of [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]) dash.push({ x: mx + a.lx * k * TW / 12 - a.lx * 0.0, y: my + 0.02, z: mz + a.lz * k * TW / 12, yaw, pit, len: 1.2, col: 0xffffff, w: 0.16, h: 0.3 });
     if (my > 0.35 && !inBridge(um)) skirts.push({ x: mx, y: (my - 0.35) / 2, z: mz, yaw, h: my - 0.35, len, col: [0xffd23f, 0x4da6ff, 0xff4d6d, 0x7fd36b][i % 4], w: TW * 0.84 });
   }
   const SLAB = (arr, w0) => {
@@ -59,8 +59,8 @@ export function buildToyStage(scene) {
     for (const sx of [-1, 1]) for (const sa of [-1, 1]) for (let off = 12; off < 60; off += 2) { const b = TP(UC1 + sa * off / LAPLEN), px = b.x + b.lx * sx * (TW / 2 + 0.9), pz = b.z + b.lz * sx * (TW / 2 + 0.9);
       if (clear(px, pz) && b.y > BRIDGE_H - 0.6) { const n = Math.round(BRIDGE_H / 1.3); for (let k = 0; k < n; k++) T.abc(g, px - 0.65, k * 1.3, pz - 0.65, 1.3, [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff][(k + sx + sa + 4) % 5], 'ABCDEFGH'[(k + off) % 8], 0.3 * k); break; } } }
   // boost pads (visual); logic uses BOOST_PADS
-  for (const u of BOOST_PADS) { const p = TP(u), grp = new THREE.Group(); placeAt(grp, p, 0, 0.08); g.add(grp); WB(grp, 0, 0, 0, TW * 0.72, 0.06, 3.4, 0xffe14d, { emissive: 0x665200 });
-    for (let k = 0; k < 3; k++) for (const lat of [-4.2, -1.4, 1.4, 4.2]) for (const s of [-1, 1]) { const c = WB(grp, lat + s * 0.45, 0.06, -1.0 + k * 1.0, 1.2, 0.07, 0.24, 0xff7a00); c.rotation.y = s * -0.8; } }
+  for (const u of BOOST_PADS) { const p = TP(u), grp = new THREE.Group(); placeAt(grp, p, 0, 0.08); g.add(grp); WB(grp, 0, 0, 0, TW * 0.8, 0.06, 4.6, 0xffe14d, { emissive: 0x665200 });
+    for (let k = 0; k < 3; k++) for (const lat of [-10.5, -7, -3.5, 0, 3.5, 7, 10.5]) for (const s of [-1, 1]) { const c = WB(grp, lat + s * 0.45, 0.06, -1.0 + k * 1.0, 1.2, 0.07, 0.24, 0xff7a00); c.rotation.y = s * -0.8; } }
   // kicker ramp lip before the gap
   { const p = TP(GAP[0] - 0.004), grp = new THREE.Group(); placeAt(grp, p, 0, 0); g.add(grp); WB(grp, 0, 0, 0, TW - 0.2, 0.5, 1.6, 0xffd23f); }
   // start gantry (tall: clears the chase camera)
@@ -69,13 +69,13 @@ export function buildToyStage(scene) {
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(TW + 3.4, 1.6), new THREE.MeshBasicMaterial({ map: checkerTex(), side: THREE.DoubleSide })); ban.position.set(0, 12.6, 0); grp.add(ban); WB(grp, 0, 11.8, 0, TW + 3.6, 0.3, 0.3, 0xffffff);
     WB(grp, 0, 0.03, 0, TW, 0.04, 0.6, 0xffffff); }
   // ball pit under the (later) shortcut + props
-  { const cx = 50, cz = 0; CYL(g, cx, 0, cz, 6.4, 6.4, 0.9, 0xff9ec7, 24); CYL(g, cx, 0.9, cz, 6.4, 6.4, 0.2, 0xfff1b0, 24);
+  { const cx = 46, cz = -7; CYL(g, cx, 0, cz, 6.4, 6.4, 0.9, 0xff9ec7, 24); CYL(g, cx, 0.9, cz, 6.4, 6.4, 0.2, 0xfff1b0, 24);
     const cols = [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff, 0xffffff]; const pit = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), 120);
     for (let i = 0; i < 120; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 5.7; dummy.rotation.set(0, 0, 0); dummy.position.set(cx + Math.cos(a) * r, 0.6 + Math.random() * 0.5, cz + Math.sin(a) * r); dummy.scale.setScalar(1); dummy.updateMatrix(); pit.setMatrixAt(i, dummy.matrix); pit.setColorAt(i, new THREE.Color(cols[i % 6])); }
     g.add(pit); }
-  T.teddy(g, -52, 4, 4.2, 0.9);
-  [[-112, -62, 4], [-104, -22, 3.4], [-114, 30, 4], [108, -58, 3.4], [102, 8, 4], [114, 44, 3.6], [20, -76, 5], [-34, -78, 3.6], [64, -76, 4], [-74, 66, 4], [8, 70, 4.4], [74, 68, 3.6]].forEach((t, i) => { const n = 3 + (i % 3); for (let k = 0; k < n; k++) T.abc(g, t[0] - t[2] / 2 + (k % 2) * 0.4, k * t[2], t[1] - t[2] / 2, t[2], [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff][(i + k) % 5], 'ABCDEFGH'[(i + k) % 8], k * 0.35); });
-  T.balloons(g, -100, 50, 7); T.balloons(g, 100, 54, 6.5); T.balloons(g, 0, -70, 7);
+  T.teddy(g, -46, -3, 4.2, 0.9);
+  [[-126, -60, 4], [-126, 8, 3.4], [-126, 54, 4], [124, -52, 3.4], [124, 22, 4], [124, 62, 3.6], [20, -80, 5], [-44, -82, 3.6], [70, -82, 4], [-76, 80, 4], [8, 82, 4.4], [76, 80, 3.6]].forEach((t, i) => { const n = 3 + (i % 3); for (let k = 0; k < n; k++) T.abc(g, t[0] - t[2] / 2 + (k % 2) * 0.4, k * t[2], t[1] - t[2] / 2, t[2], [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff][(i + k) % 5], 'ABCDEFGH'[(i + k) % 8], k * 0.35); });
+  T.balloons(g, -126, -22, 7); T.balloons(g, 124, -8, 6.5); T.balloons(g, 0, -84, 7);
   T.sparkles(g, 70, 0, 8, 0, [200, 26, 130]);
   o.light = T.lights(scene, { pos: [-40, 90, 60], ext: 100, map: 2048, hemi: 0.62, amb: 0.2, sunI: 0.72 });
   return o;

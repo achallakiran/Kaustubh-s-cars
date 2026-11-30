@@ -95,8 +95,9 @@ export function createRace(ctx, stageId) {
     if (wantBrake) a = c.v > 0.5 ? -16 : -3;
     c.v += a * dt + (-c.slope * 6 * dt); if (c.v < -3) c.v = -3;
     // steering
-    const latSp = 7.2 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1);
-    c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * 9); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
+    const latSp = 10.5 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1);
+    if (Math.abs(c.lat) >= LAT_MAX - 0.02 && steer * c.lat < 0) c.vLat = steer * latSp * 0.8;   // pushing away from the rail leaves it at once
+    c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * 12); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
     c.lat += c.vLat * dt;
     if (Math.abs(c.lat) > LAT_MAX) { const sg = Math.sign(c.lat); if (c.vLat * sg > 0) { if (c.vLat * sg > 3 && !c.ai) Audio.tone(200, 0.05, 'square', 0.1); c.vLat = -c.vLat * 0.15; } c.lat = sg * LAT_MAX; c.v *= 1 - 0.12 * dt; if (c.v > 4) spark(c, sg); }
     // jumping / air
