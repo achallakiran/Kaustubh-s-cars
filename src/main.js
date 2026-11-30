@@ -16,7 +16,7 @@ const canvas = document.getElementById('view'), ui = document.getElementById('ui
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(1280, 720, false);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const camera = new THREE.PerspectiveCamera(40, 1280 / 720, 2, 120);
+const camera = new THREE.PerspectiveCamera(40, 1280 / 720, 1.5, 600);
 initInput(ui);
 
 let scene = null, state = null, name = '';

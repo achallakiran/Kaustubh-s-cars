@@ -97,3 +97,5 @@ body.portrait #rotate{display:grid}
 .res{list-style:none;margin:0 0 10px;padding:0}.res li{display:flex;gap:14px;align-items:center;padding:8px 14px;border-radius:14px;margin:6px 0;background:#ffe9bd;font-weight:800;font-size:20px}
 .res li.me{background:#ffd23f;box-shadow:0 4px 0 rgba(0,0,0,.18)}.res li b{width:28px}.res li span{flex:1}.res li em{font-style:normal;font-family:ui-monospace,Menlo,monospace}
 .rs{font-weight:800;opacity:.75;margin-bottom:8px}
+
+.sl{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,0) 0 3deg,rgba(255,255,255,.7) 3.3deg 3.7deg);-webkit-mask-image:radial-gradient(circle at 50% 52%,transparent 38%,#000 78%);mask-image:radial-gradient(circle at 50% 52%,transparent 38%,#000 78%)}

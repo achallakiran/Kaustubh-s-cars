@@ -168,9 +168,9 @@ function makeStar() {
   B(g, -1, -1, -0.5, 2, 2, 1, c, o); B(g, -2.6, -0.6, -0.5, 1.6, 1.2, 1, c, o); B(g, 1, -0.6, -0.5, 1.6, 1.2, 1, c, o); B(g, -0.6, 1, -0.5, 1.2, 1.6, 1, c, o); B(g, -0.6, -2.6, -0.5, 1.2, 1.6, 1, c, o);
   SH = p; g.scale.setScalar(1.35); return g;
 }
-function Particles(scene) {
+function Particles(scene, count) {
   const list = [];
-  for (let i = 0; i < 140; i++) { const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff })); m.visible = false; scene.add(m); list.push({ m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s: 0.1, g: 6 }); }
+  for (let i = 0; i < (count || 140); i++) { const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff })); m.visible = false; scene.add(m); list.push({ m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s: 0.1, g: 6 }); }
   let idx = 0;
   return {
     emit(x, y, z, col, n, sp, up, size, life, g) {
