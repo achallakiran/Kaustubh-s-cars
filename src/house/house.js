@@ -4,6 +4,7 @@ import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
 import { STAGES, MEDAL } from '../data/stages.js';
+import { createSpeech } from './speech.js';
 const THREE = window.THREE;
 const FH = 6;            // floor height
 const R = 0.9;           // walker radius
@@ -13,7 +14,12 @@ const G1 = [[-15, -8, 18, 8]];                    // upstairs
 const inR = (rs, x, z, m = R) => rs.some(r => x >= r[0] + m * (r[0] > -15 || r[1] < 8 ? 0 : 0) && x <= r[2] && z >= r[1] && z <= r[3]);
 const inRect = (r, x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
 const inStairs = (x, z) => x >= ST.x0 + 0.9 && x <= ST.x1 - 0.1 + 0.0 && z >= ST.z0 && z <= ST.z1;
-const stairY = z => Math.max(0, Math.min(FH, FH / 14 * Math.ceil(Math.max(0, Math.min(14, 7 - z)))));
+// stairs: 9 steps from z=5 (bottom) to z=-4 (top); landings at both ends
+const STR = [ST.x0, ST.z0, ST.x1, ST.z1], LAND = [[-18, 4.2, -15, 8], [-18, -8, -15, -3.8]];
+const stairY = z => FH / 9 * Math.ceil(Math.max(0, Math.min(9, 5 - z)));
+const CD = 1.75, M_KID = 0.62, M_CAR = 0.62;  // car centre distance in front of Kaustubh; wall clearance for each
+const inU = (rs, x, z, m) => [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(d => rs.some(r => inRect(r, x + d[0], z + d[1])));
+const gr = st => st === 'G0' ? G0.concat([LAND[0]]) : G1.concat([LAND[1]]);
 
 // [x0,z0,x1,z1] obstacles per level (partition walls leave 4-wide doorways)
 const OB = [
@@ -21,7 +27,7 @@ const OB = [
    [-14.8, -8, -7.2, -6.2], [-13, -7, -9, -4.3] /*fridge*/, [-12, 0.8, -8, 4.2] /*table*/,
    [-4.2, 3.4, 2.2, 5.6] /*sofa*/, [-4, -8, 1.5, -6] /*tv console*/, [6, -8, 10, -5.2] /*gorilla*/, [12, -8, 16, -5.2] /*dino*/, [10, 2.5, 16.5, 6.5] /*track*/],
   [[-2.3, -8, -1.7, -2.5], [-2.3, 2.5, -1.7, 8], [7.7, -8, 8.3, -2.5], [7.7, 2.5, 8.3, 8],
-   [-12.4, -8, -7.6, -4.6] /*bed*/, [-13, 4.2, -9.6, 8] /*wardrobe*/, [-6, -8, -3, -6.6] /*shelf*/, [2, -8, 6, -6] /*desk*/, [9, -8, 12, -6.5] /*attic door frame*/]
+   [-10.6, -8, -5.8, -4.6] /*bed*/, [-13, 4.2, -9.6, 8] /*wardrobe*/, [-5, -8, -2.5, -6.6] /*shelf*/, [2, -8, 6, -6] /*desk*/, [9, -8, 12, -6.5] /*attic door frame*/]
 ];
 // pads: id, label, x, z, level, kind
 const PADS_ALL = [
@@ -49,7 +55,7 @@ export function createHouse(ctx) {
   // ground floor slabs
   W(-18, -0.6, -8, 18, 0, 8, 0xf0dcb8); W(-8, -0.6, 8, 4, 0, 14, 0xc9a06a);
   W(-15, -0.6, -8, -6, 0.02, 8, 0xfff3d9); W(-6, -0.6, -8, 4, 0.025, 8, 0xd9a86c); W(4, -0.6, -8, 18, 0.03, 8, 0x8fc3ff);
-  W(-18, -0.1, -7, -15, 0.0, 8, 0xe8d6ff);
+  W(-18, -0.1, -8, -15, 0.0, 8, 0xe8d6ff);
   // checker kitchen
   for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) W(-15 + i * 1.8 + .01, 0.02, -8 + j * 2 + .01, -15 + i * 1.8 + 1.79, 0.045, -6 + j * 2 - .01, 0xffffff);
   // back + left walls (both levels), low partitions
@@ -60,15 +66,15 @@ export function createHouse(ctx) {
   // balcony rail
   W(-8, 0, 13.7, 4, 1.2, 14, 0x9b6b3c); W(-8, 0, 8, -7.7, 1.2, 14, 0x9b6b3c); W(3.7, 0, 8, 4, 1.2, 14, 0x9b6b3c);
   // stairs (west corridor)
-  for (let i = 0; i < 14; i++) W(-17.97 + i * 0.001, 0.02, 7 - (i + 1) + 0.002, -15.03 - i * 0.001, FH * (i + 1) / 14 - 0.01 * (i % 2), 7 - i - 0.002, i % 2 ? 0xd6b88c : 0xe6cba0);
-  W(-15.25, 0, -7, -15.08, FH, 7, 0xf3d5ff);
+  for (let i = 0; i < 9; i++) W(-17.97 + i * 0.001, 0.02, 4 - i + 0.002, -15.03 - i * 0.001, FH * (i + 1) / 9 - 0.01 * (i % 2), 5 - i - 0.002, i % 2 ? 0xd6b88c : 0xe6cba0);
+  W(-15.25, 0, -8, -15.08, FH, 5, 0xf3d5ff);
   // upstairs
-  WU(-15, FH - 0.6, -8, 18, FH, 8, 0xe8d6ff); WU(-18, FH - 0.6, -8, -15, FH - 0.01, -7, 0xe8d6ff);
+  WU(-15, FH - 0.6, -8, 18, FH, 8, 0xe8d6ff); WU(-18, FH - 0.6, -8, -15, FH - 0.01, -4, 0xe8d6ff);
   WU(-15, FH + 0.0, -8, -2, FH + 0.04, 8, 0xe6d1ff); WU(-2, FH, -8, 8, FH + 0.04, 8, 0xc9d3dd); WU(8, FH, -8, 18, FH + 0.04, 8, 0x55556a);
   WU(-18.4, FH, -8.4, 18.4, FH * 2, -8, 0xd9c8f5); WU(-18.4, FH, -8, -18, FH * 2, 8, 0xcbb8ee); WU(-18.5, FH * 2 - 0.2, -8.5, 18.5, FH * 2, -7.9, 0xb69be6);
   const partU = (x, a, b) => WU(x - .3, FH, a, x + .3, FH + 3, b, 0xcdb4f0);
   partU(-2, -8, -2.5); partU(-2, 2.5, 8); partU(8, -8, -2.5); partU(8, 2.5, 8);
-  W(-15.25, FH, -7, -15.08, FH + 1.2, 7, 0xf3d5ff);
+  W(-15.25, FH, -4, -15.08, FH + 1.2, 8, 0xf3d5ff); W(-18, FH, -4.1, -15.08, FH + 1.2, -3.9, 0xf3d5ff);
   // ---- furniture (ground)
   W(-14.8, 0, -8, -7.2, 2.6, -6.2, 0xe8f0f8); W(-14.8, 2.6, -8, -7.2, 2.9, -6.2, 0x7a8fa6);                 // counter
   W(-13, 0, -7, -9, 6, -4.3, 0xf4f8ff); W(-13, 3.2, -4.3, -9, 3.4, -4.25, 0x9fb4c8); W(-12.6, 4, -4.3, -12.3, 5.4, -4.2, 0x9fb4c8); // fridge
@@ -84,9 +90,9 @@ export function createHouse(ctx) {
   // balcony plants + toy rug
   W(-7.4, 0, 12.2, -6, 1.4, 13.6, 0x7fd36b); W(2, 0, 12.2, 3.4, 1.8, 13.6, 0x58c26b); 
   // ---- furniture (upstairs)
-  WU(-12.4, FH, -8, -7.6, FH + 1.3, -4.6, 0x4da6ff); WU(-12.4, FH + 1.3, -8, -7.6, FH + 1.7, -6.5, 0xffffff); WU(-12.4, FH + 1.3, -6.5, -7.6, FH + 1.9, -4.6, 0xffd23f);
+  WU(-10.6, FH, -8, -5.8, FH + 1.3, -4.6, 0x4da6ff); WU(-10.6, FH + 1.3, -8, -5.8, FH + 1.7, -6.5, 0xffffff); WU(-10.6, FH + 1.3, -6.5, -5.8, FH + 1.9, -4.6, 0xffd23f);
   WU(-13, FH, 4.2, -9.6, FH + 4.2, 8, 0xc58a52); WU(-13, FH + 1, 4.1, -11.4, FH + 4, 4.2, 0xa86f38);
-  WU(-6, FH, -8, -3, FH + 1.5, -6.6, 0xf6c21c); WU(-5.8, FH + 1.5, -7.8, -3.2, FH + 2.2, -7.2, 0xffd23f); WU(-5.4, FH + 2.6, -7.9, -3.6, FH + 3.2, -7.4, 0xffffff);
+  WU(-5, FH, -8, -2.5, FH + 1.5, -6.6, 0xf6c21c); WU(-4.8, FH + 1.5, -7.8, -2.7, FH + 2.2, -7.2, 0xffd23f); WU(-4.4, FH + 2.6, -7.9, -3.1, FH + 3.2, -7.4, 0xffffff);
   WU(2, FH, -8, 6, FH + 1.6, -6, 0x9a6b3c); WU(-1.6, FH, -8, 1, FH + 5, -7, 0x7a5030); WU(6.5, FH, -8, 7.6, FH + 5, -7, 0x7a5030); for (let i = 0; i < 6; i++) WU(-1.4, FH + 0.8 + i * .75, -7.1, .8, FH + 1.3 + i * .75, -6.9, [0xff5d73, 0x4da6ff, 0xffd23f, 0x7fd36b][i % 4]);
   WU(9, FH, -8, 12, FH + 4.8, -6.5, 0x3a3a4c); WU(9.4, FH + .4, -6.7, 11.6, FH + 4.4, -6.5, 0x20202c); WU(10.3, FH + 2, -6.45, 10.7, FH + 2.6, -6.3, 0xffd23f);
   WU(3, FH, 2, 5, FH + 0.1, 4, 0x8899aa);
@@ -120,52 +126,86 @@ export function createHouse(ctx) {
     else if (p.kind === 'stage') toast(STAGES[p.id].name + ' opens in a later update!');
     else toast(p.msg);
   }
-  function stateOf(nx, nz) {   // returns new state or null when blocked
-    const s = S.state;
-    if (s === 'G0') {
-      if (G0.some(r => inRect(r, nx, nz))) return 'G0';
-      if (nx >= ST.x0 + R && nx <= ST.x1 && nz >= 7 && nz <= ST.z1) return 'G0';
-      if (nx >= ST.x0 + R && nx <= ST.x1 && nz < 7 && nz >= ST.z0 && inStairs(S.x, S.z) ) return 'S';
-      if (nx >= ST.x0 + R && nx <= ST.x1 && nz < 7 && nz >= ST.z0 && S.x <= ST.x1 && S.z >= 7) return 'S';
-      return null;
-    }
-    if (s === 'G1') {
-      if (G1.some(r => inRect(r, nx, nz))) return 'G1';
-      if (nx >= ST.x0 + R && nx <= ST.x1 && nz <= -7 && nz >= ST.z0) return 'G1';
-      if (nx >= ST.x0 + R && nx <= ST.x1 && nz > -7 && nz <= ST.z1 && S.x <= ST.x1 && S.z <= -7) return 'S';
-      return null;
-    }
-    if (nx < ST.x0 + R || nx > ST.x1 - 0.1 || nz < ST.z0 || nz > ST.z1) return null;
-    return nz >= 7 ? 'G0' : nz <= -7 ? 'G1' : 'S';
+  function kidState(nx, nz) {   // new state, or null if blocked (kid needs M_KID clearance from walls)
+    const st = S.state;
+    if (st === 'S') { if (!inU([STR], nx, nz, M_KID)) return null; return nz >= 4.9 ? 'G0' : nz <= -4.5 ? 'G1' : 'S'; }
+    if (inU(gr(st), nx, nz, M_KID)) return st;
+    if (S.x < ST.x1 && inU([STR], nx, nz, M_KID)) return st === 'G0' ? (nz < 5.0 ? 'S' : null) : (nz > -4.6 ? 'S' : null);
+    return null;
   }
+  const lvOf = st => st === 'G0' ? 0 : st === 'G1' ? 1 : (S.y > FH / 2 ? 1 : 0);
+  function hitsObs(x, z, lv, r) { for (const o of OB[lv]) { const cx = Math.max(o[0], Math.min(x, o[2])), cz = Math.max(o[1], Math.min(z, o[3])); if (Math.hypot(x - cx, z - cz) < r) return true; } return false; }
+  function carOK(cx, cz, st, kx) {
+    const rs = st === 'S' ? [STR] : kx < ST.x1 ? gr(st).concat([STR]) : gr(st);
+    return inU(rs, cx, cz, M_CAR) && !hitsObs(cx, cz, lvOf(st), 0.6);
+  }
+  const carPos = (x, z, f) => [x + Math.sin(f) * CD, z + Math.cos(f) * CD];
   function collide(x, z, lv) {
     for (const o of OB[lv]) { const cx = Math.max(o[0], Math.min(x, o[2])), cz = Math.max(o[1], Math.min(z, o[3])); const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
       if (d < R * 0.8) { if (d > 1e-4) { x = cx + dx / d * R * 0.8; z = cz + dz / d * R * 0.8; } else x += R; } }
     return [x, z];
   }
+  function groundY(x, z, st) { return st === 'S' || (x < ST.x1 && z > -8 && z < 8 && inRect(STR, x, z)) ? stairY(z) : st === 'G0' ? 0 : FH; }
+  // speech
+  const sp = createSpeech(ui, camera); let vt = 1.2, prevState = S.state;
+  const VR = ['VROOM!', 'Vroom vroom!', 'ZOOOM!', 'Brrrm!', 'Beep beep!', 'Vrrrooom!', 'Zoom zoom!'];
+  const ZONES = [
+    { id: 'toy', lv: 0, x: 8, z: -3.2, r: 4.4, t: 'That evil monkey won\'t let me pass! I need to beat him in his race!' },
+    { id: 'dino', lv: 0, x: 14, z: -3.2, r: 4.2, t: 'Rawr! The dino wants a race? Bring it on!' },
+    { id: 'fridge', lv: 0, x: -11, z: -2.4, r: 4, t: 'Brrr… the Snowman Chef guards the fridge. I will race him!' },
+    { id: 'gadgets', lv: 0, x: -1.2, z: -3.6, r: 4.4, t: 'The Robot King thinks he is the fastest. Not for long!' },
+    { id: 'door', lv: 1, x: 10.5, z: -4, r: 3.4, t: 'STAY OUT? Hmm… I will need a key for that door.' },
+  ].map(z => ({ ...z, inside: false, cool: 0 }));
+  const headPos = new THREE.Vector3();
   const camT = new THREE.Vector3(S.x, FH, S.z); camera.position.set(S.x, FH + 13, S.z + 15);
   return {
     update(dt) {
-      S.t += dt; const sp = 7.2;
-      let mx = Input.ax * sp * dt, mz = Input.ay * sp * dt;
+      S.t += dt; const spd = 7.2;
+      let mx = Input.ax * spd * dt, mz = Input.ay * spd * dt;
       if (S.state === 'S') { mx = 0; }  // stairs: only north/south
-      const lv = S.state === 'G0' ? 0 : S.state === 'G1' ? 1 : (S.y > FH / 2 ? 1 : 0);
       for (const [ax, az] of [[mx, 0], [0, mz]]) {
-        if (!ax && !az) continue; let nx = S.x + ax, nz = S.z + az; const ns = stateOf(nx, nz);
-        if (ns) { if (ns !== 'S') [nx, nz] = collide(nx, nz, ns === 'G0' ? 0 : 1); if (stateOf(nx, nz)) { S.x = nx; S.z = nz; S.state = stateOf(nx, nz); } }
+        if (!ax && !az) continue; let nx = S.x + ax, nz = S.z + az;
+        if (S.x < ST.x1 && nz > -4.6 && nz < 5.6) nx = Math.max(ST.x0 + M_KID, Math.min(ST.x1 - M_KID, nx));   // funnel into the stair lane
+        let ns = kidState(nx, nz); if (!ns) continue;
+        if (ns !== 'S') [nx, nz] = collide(nx, nz, ns === 'G0' ? 0 : 1);
+        ns = kidState(nx, nz); if (!ns) continue;
+        const [cx, cz] = carPos(nx, nz, S.face); if (!carOK(cx, cz, ns, nx)) continue;   // the car is part of the body
+        S.x = nx; S.z = nz; S.state = ns;
       }
-      const ty = S.state === 'G0' ? 0 : S.state === 'G1' ? FH : stairY(S.z); S.y += (ty - S.y) * Math.min(1, dt * 22); if (Math.abs(ty - S.y) < 0.003) S.y = ty;
       const m = Math.hypot(Input.ax, Input.ay);
-      if (m > 0.12) { const tgt = Math.atan2(Input.ax, Input.ay); S.face = T.turnTo(S.face, tgt, dt * 14); S.walk += dt * 11 * m; }
-      else S.walk *= 0.85;
+      if (m > 0.12) {
+        const old = S.face; S.face = T.turnTo(S.face, Math.atan2(Input.ax, Input.ay), dt * 14); S.walk += dt * 11 * m;
+        let [cx, cz] = carPos(S.x, S.z, S.face);
+        if (!carOK(cx, cz, S.state, S.x)) {   // swinging the car into a wall: step back a little, else don't turn
+          let ok = false; const bx = -Math.sin(S.face), bz = -Math.cos(S.face);
+          for (let k = 1; k <= 8 && !ok; k++) { const nx = S.x + bx * 0.12 * k, nz = S.z + bz * 0.12 * k; const ns = kidState(nx, nz); if (!ns) continue; const c2 = carPos(nx, nz, S.face); if (carOK(c2[0], c2[1], ns, nx)) { S.x = nx; S.z = nz; S.state = ns; ok = true; } }
+          if (!ok) S.face = old;
+        }
+      } else S.walk *= 0.85;
+      const ty = groundY(S.x, S.z, S.state); S.y += (ty - S.y) * Math.min(1, dt * 22); if (Math.abs(ty - S.y) < 0.003) S.y = ty;
       kid.root.position.set(S.x, S.y, S.z); kid.root.rotation.y = S.face;
-      const sw = Math.sin(S.walk) * 0.8 * Math.min(1, m * 1.5 + 0.0); kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; 
+      const sw = Math.sin(S.walk) * 0.8 * Math.min(1, m * 1.5); kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw;
       kid.root.position.y += Math.abs(Math.sin(S.walk)) * 0.07 * Math.min(1, m * 2);
-      // Kaustubh holds Zoomy in his hand; wheels spin while he walks
+      // Kaustubh pushes Zoomy along the floor by hand, leaning over it
       kid.root.updateMatrixWorld(true);
-      T.holdPose(kid, car, -0.15, 2.0, 0.85 + Math.sin(S.walk * 2) * 0.04 * Math.min(1, m * 2), 0.2);
-      kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; T.spinWheels(car, m * dt * 14);
-      car.g.rotation.z = Math.sin(S.walk) * 0.06 * Math.min(1, m * 2);
+      T.holdPose(kid, car, -0.3, CD, 0, 0.45);
+      const [ccx, ccz] = carPos(S.x, S.z, S.face); const cty = groundY(ccx, ccz, S.state);
+      car.g.position.set(ccx, car.g.position.y + (cty - car.g.position.y) * Math.min(1, dt * 22), ccz);
+      kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; T.spinWheels(car, m * dt * 16);
+      car.g.rotation.z = 0;
+      // speech bubbles
+      if (S.state !== prevState) {
+        if (prevState === 'G0' && S.state === 'S') sp.say('Up the stairs ride!', { prio: 2 });
+        else if (prevState === 'G1' && S.state === 'S') sp.say('Down the stairs ride, wheee!', { prio: 2 });
+        else if (prevState === 'S' && S.state === 'G1') sp.say('Made it upstairs!', { prio: 2 });
+        else if (prevState === 'S' && S.state === 'G0') sp.say('Back downstairs!', { prio: 2 });
+        prevState = S.state;
+      }
+      const lvl0 = S.state === 'G0' ? 0 : S.state === 'G1' ? 1 : -1;
+      for (const z of ZONES) { z.cool -= dt; const inn = z.lv === lvl0 && Math.hypot(S.x - z.x, S.z - z.z) < z.r;
+        if (inn && !z.inside && z.cool <= 0) { if (sp.say(z.t, { prio: 1, ttl: 3.6 })) z.cool = 12; } z.inside = inn; }
+      vt -= dt; if (m > 0.3 && vt <= 0 && !sp.busy) { sp.say(VR[(Math.random() * VR.length) | 0], { burst: true }); vt = 1.8 + Math.random() * 2; }
+      kid.head.getWorldPosition(headPos); headPos.y += 0.7; sp.update(dt, headPos);
       // cutaway + camera
       up.visible = !(S.state === 'G0' || (S.state === 'S' && S.y < FH * 0.45));
       for (const o of padObjs) o.lab.visible = o.p.lv ? up.visible : !up.visible || S.state === 'G0';

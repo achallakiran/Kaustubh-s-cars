@@ -68,3 +68,13 @@ body.portrait #rotate{display:grid}
 .padcard .cg{height:60px;min-width:220px;border:0;border-radius:18px;color:#fff;font:inherit;font-size:26px;font-weight:900;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}
 .padcard .cg:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .where{position:absolute;left:20px;top:16px;padding:8px 18px;border-radius:14px;background:#2a1a4acc;color:#fff;font-size:18px;font-weight:800}
+
+/* ---------- speech bubbles ---------- */
+.sbub{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:5;animation:sb-pop .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes sb-pop{from{transform:translate(-50%,-80%) scale(.2) rotate(-8deg)}to{transform:translate(-50%,-100%) scale(1)}}
+.sbub b{position:relative;display:block;font-weight:900}
+.sbub.say b{max-width:300px;padding:12px 18px;border-radius:22px;background:#fff;color:#2c1850;border:4px solid #2c1850;font-size:20px;line-height:1.2;text-align:center;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.sbub.say::after{content:'';position:absolute;left:50%;bottom:-17px;width:20px;height:20px;background:#fff;border:4px solid #2c1850;border-top:0;border-left:0;transform:translateX(-50%) rotate(45deg) skew(8deg,8deg)}
+.sbub.burst{width:210px;height:150px;display:grid;place-items:center;margin-top:-10px}
+.sbub.burst span{position:absolute;inset:0;background:#ffd23f;filter:drop-shadow(0 4px 0 rgba(0,0,0,.25))}
+.sbub.burst b{font-size:34px;font-style:italic;letter-spacing:.03em;color:#e63946;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.25);transform:rotate(-5deg)}
