@@ -31,7 +31,7 @@ const OB = [
 ];
 // pads: id, label, x, z, level, kind
 const PADS_ALL = [
-  { id: 'toy', x: 8, z: -2.2, lv: 0, kind: 'stage' }, { id: 'dino', x: 14, z: -2.2, lv: 0, kind: 'stage' },
+  { id: 'toy', x: 8, z: -3.4, lv: 0, kind: 'stage', r: 2.8 }, { id: 'dino', x: 14, z: -2.2, lv: 0, kind: 'stage' },
   { id: 'hot', x: 13, z: 0.4, lv: 0, kind: 'stage' },
   { id: 'fridge', x: -11, z: -2.6, lv: 0, kind: 'stage' }, { id: 'gadgets', x: -1.2, z: -4, lv: 0, kind: 'stage' },
   { id: 'sofa', x: -1, z: 1.4, lv: 0, kind: 'stage' }, { id: 'garden', x: -2, z: 11, lv: 0, kind: 'stage' },
@@ -42,7 +42,8 @@ const PADS_ALL = [
 ];
 
 // Stage touch-zones are switched on per stage when that stage is built (M2+). No labels or circles in the house.
-const ACTIVE = new Set([]);
+const ACTIVE = new Set(['toy']);
+let lastSpot = null;   // where Kaustubh stood when he left, so Back Home returns there
 const PADS = PADS_ALL.filter(p => ACTIVE.has(p.id));
 
 export function createHouse(ctx) {
@@ -101,19 +102,11 @@ export function createHouse(ctx) {
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); sg.position.set(10.5, FH + 3.3, -6.47); up.add(sg); }
   WU(9.2, FH, -6.55, 11.8, FH + 4.6, -6.5, 0x000000); WU(11.0, FH + 1.9, -6.5, 11.3, FH + 2.2, -6.4, 0x888888);
   // pads
-  const padObjs = PADS.map(p => {
-    const S = STAGES[p.id]; p.name = p.name || S.name; p.color = p.color || S.color;
-    const g = new THREE.Group(); g.position.set(p.x, (p.lv ? FH : 0) + 0.06, p.z); (p.lv ? up : root).add(g);
-    const open = p.kind === 'stage' && S.open, col = open ? p.color : (p.kind === 'menu' ? p.color : 0x777788);
-    const d = T.CYL(g, 0, 0.02, 0, 1.9, 1.9, 0.14, col, 24, { emissive: open || p.kind === 'menu' ? new THREE.Color(col).multiplyScalar(0.35).getHex() : 0 });
-    T.CYL(g, 0, 0.12, 0, 1.3, 1.3, 0.05, 0xffffff, 24);
-    const lab = T.label(p.name + (open || p.kind === 'menu' ? '' : p.kind === 'locked' ? ' 🔒' : ' (soon)'), '#' + new THREE.Color(col).getHexString(), 0.9); lab.position.y = 3.6; g.add(lab);
-    return { p, g, lab };
-  });
+  const padObjs = PADS.map(p => { p.name = p.name || STAGES[p.id].name; return { p, g: { scale: { setScalar() { } } }, lab: { position: { y: 0 }, visible: true } }; });
   // kid + zoomy
   const kid = T.makeKid(); root.add(kid.root);
   const car = T.makeCar(Save.data.car || 'zoomy'); root.add(car.g); car.g.scale.setScalar(0.62);
-  const S = { x: -8, z: 1, y: FH, state: 'G1', face: 0, t: 0, walk: 0 };
+  const S = lastSpot ? { ...lastSpot, t: 0, walk: 0 } : { x: -8, z: 1, y: FH, state: 'G1', face: 0, t: 0, walk: 0 };
     // card
   const card = document.createElement('div'); card.className = 'padcard'; card.style.display = 'none'; ui.appendChild(card);
   const hud = document.createElement('div'); hud.className = 'where'; ui.appendChild(hud);
@@ -157,7 +150,7 @@ export function createHouse(ctx) {
     { id: 'door', lv: 1, x: 10.5, z: -4, r: 3.4, t: 'STAY OUT? Hmm… I will need a key for that door.' },
   ].map(z => ({ ...z, inside: false, cool: 0 }));
   const headPos = new THREE.Vector3();
-  const camT = new THREE.Vector3(S.x, FH, S.z); camera.position.set(S.x, FH + 13, S.z + 15);
+  const camT = new THREE.Vector3(S.x, S.y, S.z); camera.position.set(S.x, S.y + 13, S.z + 15);
   return {
     update(dt) {
       S.t += dt; const spd = 7.2;
@@ -213,7 +206,7 @@ export function createHouse(ctx) {
       camera.position.set(camT.x, camT.y + 17, camT.z + 20); camera.lookAt(camT.x, camT.y + 1.5, camT.z - 1.5);
       // pads
       near = null; const lvl = S.state === 'G0' ? 0 : S.state === 'G1' ? 1 : -1;
-      for (const o of padObjs) { const p = o.p, d = Math.hypot(S.x - p.x, S.z - p.z); o.g.scale.setScalar(1 + (d < 2.4 ? 0.12 + Math.sin(S.t * 6) * 0.04 : 0)); o.lab.position.y = 3.6 + Math.sin(S.t * 2 + p.x) * 0.15; if (p.lv === lvl && d < 2.2) near = p; }
+      for (const o of padObjs) { const p = o.p, d = Math.hypot(S.x - p.x, S.z - p.z); o.g.scale.setScalar(1 + (d < 2.4 ? 0.12 + Math.sin(S.t * 6) * 0.04 : 0)); o.lab.position.y = 3.6 + Math.sin(S.t * 2 + p.x) * 0.15; if (p.lv === lvl && d < (p.r || 2.2)) near = p; }
       const key = near ? near.id : ''; if (key !== cardKey) { cardKey = key; if (near) { const S2 = STAGES[near.id], sd = Save.data.stages[near.id] || {};
           const isStage = near.kind === 'stage', open = isStage && S2.open;
           card.innerHTML = `<div class="ct">${near.name}</div><div class="cs">${isStage ? S2.room + (open ? ' · Medal: ' + MEDAL[sd.medal || 0] + ' · Best: ' + (sd.bestTime ? sd.bestTime.toFixed(1) + 's' : '--') : ' · coming soon') : near.kind === 'locked' ? 'Locked' : 'Tap to open'}</div><button class="cg" style="background:${open ? '#2ecc71' : '#8e8aa8'}">${open ? 'RACE!' : isStage ? 'PEEK' : near.kind === 'locked' ? 'TRY DOOR' : 'OPEN'}</button>`; card.style.display = 'flex'; Audio.click(); } else card.style.display = 'none'; }
@@ -221,6 +214,6 @@ export function createHouse(ctx) {
       hud.textContent = S.state === 'S' ? 'Stairs' : (lvl === 0 ? 'Downstairs' : 'Upstairs');
       this.dbg = S;
     },
-    destroy() { scene.remove(root); }
+    destroy() { lastSpot = { x: S.x, z: S.z, y: S.y, state: S.state, face: S.face }; scene.remove(root); }
   };
 }

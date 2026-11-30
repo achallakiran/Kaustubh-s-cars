@@ -8,6 +8,7 @@ import { playAdaIntro } from './vendor/ada-intro/ada-intro.js';
 import { createTitle } from './title/title.js';
 import { createHouse } from './house/house.js';
 import { STAGES } from './data/stages.js';
+import { createRace } from './race/race.js';
 const THREE = window.THREE;
 
 initScale(); lockZoom(); Save.load(); Audio.setEnabled(Save.settings.sound);
@@ -28,6 +29,7 @@ function go(next) {
     const ctx = { scene, camera, ui, go, toast };
     if (next === 'title') state = createTitle(ctx);
     else if (next === 'house') state = createHouse(ctx);
+    else if (next === 'stage:toy') state = createRace(ctx, 'toy');
     else state = createStub(ctx, STAGES[next.split(':')[1]]?.name || next);
     fade.classList.remove('on');
   }, 300);

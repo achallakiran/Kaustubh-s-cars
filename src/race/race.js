@@ -1,0 +1,186 @@
+// Race core (first slice): arcade lane physics on the track spline, AI rivals, countdown, laps, chase camera, HUD, results.
+import * as T from '../voxel/toolkit.js';
+import { Input, bindPad } from '../core/input.js';
+import { Audio } from '../core/audio.js';
+import { Save } from '../core/save.js';
+import { sampleAt, LAPLEN, TABLE, TW, GAP, zoneAt, hasRoad, startDist, BOOST_PADS } from './track.js';
+import { buildToyStage } from '../stages/toy.js';
+const THREE = window.THREE;
+const LAPS = 4, LAT_MAX = TW / 2 - 0.95, GRAV = 32, CAR_SCALE = 1.5;
+const DIFF = { easy: { pace: 0.9, rubber: 0.10 }, medium: { pace: 0.97, rubber: 0.07 }, high: { pace: 1.03, rubber: 0.05 } };
+const RIVALS = [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]];
+const GAP_START = GAP[0] * LAPLEN, GAP_END = GAP[1] * LAPLEN;
+const ord = n => n + (['th', 'st', 'nd', 'rd'][n > 3 ? 0 : n] || 'th');
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function createRace(ctx, stageId) {
+  const { scene, camera, ui, go } = ctx;
+  const stage = buildToyStage(scene);
+  const diff = DIFF[Save.data.difficulty || 'medium'];
+  const root = new THREE.Group(); scene.add(root);
+
+  /* ---------- cars ---------- */
+  const cars = [];
+  function addCar(type, name, ai, skill, slot) {
+    const mesh = T.makeCar(type, !ai); mesh.g.scale.setScalar(CAR_SCALE); root.add(mesh.g);
+    if (!ai && mesh.kid) T.buildFace(mesh.kid.face, 'shout');
+    const c = { type, name, ai, skill, mesh, s: -3.2 - Math.floor(slot / 3) * 3.6, lat: (slot % 3 - 1) * 2.1, v: 0, vLat: 0, yOff: 0, vy: 0, air: false, boost: 0.35, boostT: 0, pen: 0, lap: 1, fin: false, ft: 0, lapT0: 0, bestLap: 1e9, target: 0, tChange: 0, hold: 0, lastSafe: 0, hopped: false, yaw: 0, phi: 0 };
+    cars.push(c); return c;
+  }
+  const player = addCar(Save.data.car || 'zoomy', 'Kaustubh', false, 1, 4);
+  RIVALS.forEach((r, i) => addCar(r[0], r[1], true, r[2], [0, 1, 2, 3][i]));
+  const pv = Save.data.car === 'hoppy' ? 1 : 1; const VMAX = 7.4, VBOOST = 12.2, ACC = 2.6;
+
+  /* ---------- HUD ---------- */
+  const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
+  hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
+    <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
+  const q = s => hud.querySelector(s), lapEl = q('.lap'), tmEl = q('.tm'), posEl = q('.rp b'), bar = q('.rb i'), cdEl = q('.cd'), mm = q('.mm').getContext('2d');
+  const pads = document.createElement('div'); pads.className = 'pads'; pads.style.setProperty('--cs', [0.85, 1, 1.2][Save.settings.controls]);
+  pads.innerHTML = '<button class="pad jump">JUMP</button><button class="pad boost">BOOST</button><button class="pad brake">BRAKE</button>'; ui.appendChild(pads);
+  [['jump', '.jump'], ['boost', '.boost'], ['brake', '.brake']].forEach(([n, s]) => bindPad(pads.querySelector(s), n));
+  // minimap
+  let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; TABLE.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
+  const mmS = Math.min(150 / (bx1 - bx0), 90 / (bz1 - bz0)), mmX = x => 10 + (x - bx0) * mmS, mmY = z => 10 + (z - bz0) * mmS;
+  const mmTrack = document.createElement('canvas'); mmTrack.width = 170; mmTrack.height = 110; { const x = mmTrack.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); TABLE.forEach((p, i) => i ? x.lineTo(mmX(p.x), mmY(p.z)) : x.moveTo(mmX(p.x), mmY(p.z))); x.closePath(); x.stroke(); }
+  const pause = q('.rpause'); let paused = false, panel = null;
+  const showPanel = html => { panel = document.createElement('div'); panel.className = 'panel rpanel'; panel.innerHTML = html; ui.appendChild(panel); return panel; };
+  pause.onclick = () => { if (state !== 'race' || paused) return; paused = true; Audio.click();
+    const p = showPanel('<h2>Paused</h2><button class="opt" data-k="res">Resume</button><button class="opt" data-k="re">Restart race</button><button class="opt close" data-k="home">Back home</button>');
+    p.onclick = e => { const k = e.target.closest('.opt')?.dataset.k; if (!k) return; Audio.click(); if (k === 'res') { paused = false; p.remove(); } else if (k === 're') go('stage:' + stageId); else go('house'); }; };
+
+  /* ---------- race state ---------- */
+  let state = 'countdown', clock = -3.6, lastCount = 4, finT = 0;
+  const wp = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  let camInit = false, camYaw = 0, fov = 54;
+
+  function place(c, dt) {
+    const d = startDist + c.s, p = sampleAt(d); const l = c.lat;
+    const gy = p.y + c.yOff; c.mesh.g.position.set(p.x + p.lx * l, gy, p.z + p.lz * l);
+    const trackYaw = Math.atan2(p.tx, p.tz), phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1;
+    c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
+    c.mesh.g.rotation.set(0, c.yaw, 0, 'YXZ');
+    const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
+    T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => f.visible = c.boostT > 0 && Math.random() > 0.15);
+    c.u = p.u; c.px = p.x + p.lx * l; c.pz = p.z + p.lz * l; c.py = gy; c.tx = p.tx; c.tz = p.tz; c.slope = p.slope;
+  }
+
+  function step(c, steer, wantJump, wantBoost, wantBrake, dt) {
+    const d = startDist + c.s, u = (((d % LAPLEN) + LAPLEN) % LAPLEN) / LAPLEN, dd = ((d % LAPLEN) + LAPLEN) % LAPLEN, z = zoneAt(u);
+    if (c.pen > 0) { c.pen -= dt; c.v = 0; return; }
+    // boost
+    if (wantBoost && c.boost > 0.04 && c.boostT <= 0.05) { c.boost -= dt * 0.34; c.boostT = Math.max(c.boostT, 0.15); if (c.boost < 0) c.boost = 0; }
+    if (c.boostT > 0) c.boostT -= dt;
+    const boosting = c.boostT > 0;
+    let vmax = VMAX * c.skill * (c.ai ? diff.pace : 1) * (z ? (z.k === 'shag' ? 0.74 : z.k === 'goo' ? 0.62 : 1) : 1);
+    if (boosting) vmax = VBOOST * (c.ai ? 0.95 : 1);
+    if (c.ai) vmax *= c.rubber || 1;
+    let a = (vmax - c.v) * (boosting ? 3.2 : ACC) * 0.6; if (c.v > vmax) a = (vmax - c.v) * 1.4;
+    if (wantBrake) a = c.v > 0.5 ? -16 : -3;
+    c.v += a * dt + (-c.slope * 6 * dt); if (c.v < -3) c.v = -3;
+    // steering
+    const latSp = 4.3 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1);
+    c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * 9); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
+    c.lat += c.vLat * dt;
+    if (c.lat > LAT_MAX) { c.lat = LAT_MAX; if (c.vLat > 0) { c.vLat *= -0.25; c.v *= 0.985; } } else if (c.lat < -LAT_MAX) { c.lat = -LAT_MAX; if (c.vLat < 0) { c.vLat *= -0.25; c.v *= 0.985; } }
+    // jumping / air
+    const road = hasRoad(u);
+    if (!c.air && wantJump && road) { c.vy = 9.5; c.air = true; Audio.tone(520, 0.12, 'sine', 0.3, 300); }
+    if (!c.air && c.v > 6.0 && dd > GAP_START - 1.5 && dd < GAP_START - 0.2) { c.vy = 8.6; c.air = true; }   // kicker launches fast cars
+    if (!c.air && !road) { c.air = true; c.vy = 0; }
+    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.yOff <= 0 && road) { c.yOff = 0; c.vy = 0; c.air = false; } }
+    if (c.yOff < -1.3 && !road || c.yOff < -6) {   // fell into the gap: respawn before it with a 2 s penalty
+      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + GAP_START - 4; c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = 0; c.pen = 2; if (!c.ai) Audio.back();
+    }
+    // boost fill + pads
+    c.boost = Math.min(1, c.boost + Math.max(0, c.v) * dt * 0.0035 * (boosting ? 0 : 1));
+    for (const bu of BOOST_PADS) { const pd = bu * LAPLEN; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 1.0) { c.boostT = 1.25; if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
+    c.s += c.v * dt;
+  }
+
+  function ai(c, dt) {
+    c.tChange -= dt; if (c.tChange <= 0) { c.target = (Math.random() * 2 - 1) * (LAT_MAX - 0.5); c.tChange = 1.5 + Math.random() * 2.5; }
+    let tgt = c.target;
+    for (const o of cars) if (o !== c && o.s > c.s && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
+    const steer = clamp((clamp(tgt, -LAT_MAX, LAT_MAX) - c.lat) * 1.6, -1, 1);
+    const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
+    c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = c.hold > 0 && c.boost > 0.05;
+    step(c, steer, false, wantB, false, dt);
+  }
+
+  function collide() {
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { const a = cars[i], b = cars[j];
+      const ds = a.s - b.s, dl = a.lat - b.lat; if (Math.abs(ds) < 2.7 && Math.abs(dl) < 1.75 && Math.abs(a.yOff - b.yOff) < 1.2) {
+        const push = (1.75 - Math.abs(dl)) * 0.5, sg = dl >= 0 ? 1 : -1; a.lat = clamp(a.lat + push * sg, -LAT_MAX, LAT_MAX); b.lat = clamp(b.lat - push * sg, -LAT_MAX, LAT_MAX);
+        if (Math.abs(dl) < 1.2) { const rear = ds < 0 ? a : b, front = ds < 0 ? b : a; rear.v = Math.min(rear.v, front.v * 0.97); if (rear === player || front === player) Audio.tone(140, 0.06, 'square', 0.15); } } }
+  }
+
+  function ranks() {
+    const order = cars.slice().sort((a, b) => (a.fin && b.fin) ? a.ft - b.ft : a.fin ? -1 : b.fin ? 1 : b.s - a.s);
+    order.forEach((c, i) => c.rank = i + 1); return order;
+  }
+
+  /* ---------- results ---------- */
+  function showResults() {
+    state = 'done'; const order = ranks(), me = player.rank;
+    const sd = Save.data.stages[stageId] = Save.data.stages[stageId] || {}; const prev = sd.bestTime;
+    const newBest = !prev || player.ft < prev; if (newBest) sd.bestTime = +player.ft.toFixed(2); sd.bestLap = Math.min(sd.bestLap || 1e9, +player.bestLap.toFixed(2));
+    const medal = me === 1 ? 3 : me === 2 ? 2 : me === 3 ? 1 : 0; sd.medal = Math.max(sd.medal || 0, medal); Save.save();
+    if (me <= 3) Audio.jingle();
+    const rows = order.map(c => `<li class="${c === player ? 'me' : ''}"><b>${c.rank}</b><span>${c.name}</span><em>${c.fin ? fmt(c.ft) : '--'}</em></li>`).join('');
+    const p = showPanel(`<h2>${me === 1 ? 'You won!' : 'You finished ' + ord(me) + '!'}</h2><ol class="res">${rows}</ol><div class="rs">${newBest ? 'New best time! ' : ''}Best lap ${fmt(player.bestLap)}</div>
+      <button class="opt" data-k="again">Race again</button><button class="opt close" data-k="home">Back home</button>`);
+    p.onclick = e => { const k = e.target.closest('.opt')?.dataset.k; if (!k) return; Audio.click(); if (k === 'again') go('stage:' + stageId); else go('house'); };
+  }
+
+  /* ---------- camera ---------- */
+  function updateCamera(dt) {
+    const c = player, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    if (!camInit) { camYaw = c.yaw; camInit = true; }
+    let dy = c.yaw - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, dt * 4.5);
+    const cx = Math.sin(camYaw), cz = Math.cos(camYaw), back = 11.5 + c.v * 0.1, up = 6.2;
+    const tx = c.px - cx * back, ty = c.py + up, tz = c.pz - cz * back;
+    if (camPos.lengthSq() === 0) camPos.set(tx, ty, tz); const k = Math.min(1, dt * 7); camPos.x += (tx - camPos.x) * k; camPos.y += (ty - camPos.y) * Math.min(1, dt * 5); camPos.z += (tz - camPos.z) * k;
+    camera.position.copy(camPos); camLook.set(c.px + cx * 7, c.py + 1.2, c.pz + cz * 7); camera.lookAt(camLook);
+    const tf = 54 + clamp(c.v - 9, 0, 8) * 1.6; fov += (tf - fov) * Math.min(1, dt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  }
+
+  /* ---------- main update ---------- */
+  cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();
+  function hudUpdate() {
+    const t = Math.max(0, clock); tmEl.textContent = fmt(t); lapEl.textContent = 'LAP ' + Math.min(LAPS, player.lap) + '/' + LAPS;
+    const r = ranks().indexOf(player) + 1; posEl.textContent = ord(r); bar.style.width = (player.boost * 100) + '%'; bar.parentElement.classList.toggle('on', player.boostT > 0);
+    mm.clearRect(0, 0, 170, 110); mm.drawImage(mmTrack, 0, 0);
+    for (const c of cars) { mm.fillStyle = c === player ? '#ff3b5c' : '#2b5cff'; mm.beginPath(); mm.arc(mmX(c.px), mmY(c.pz), c === player ? 5 : 3.5, 0, 6.283); mm.fill(); if (c === player) { mm.strokeStyle = '#fff'; mm.lineWidth = 2; mm.stroke(); } }
+  }
+  return {
+    update(dt) {
+      if (paused) return;
+      clock += dt;
+      if (state === 'countdown') {
+        const n = Math.ceil(-clock); if (n !== lastCount) { lastCount = n; if (n > 0 && n <= 3) { cdEl.textContent = n; cdEl.className = 'cd show'; Audio.tone(440, 0.18, 'square', 0.35); } }
+        if (clock >= 0) { state = 'race'; cdEl.textContent = 'GO!'; cdEl.className = 'cd show go'; Audio.tone(880, 0.4, 'square', 0.4); setTimeout(() => cdEl.className = 'cd', 900); }
+        for (const c of cars) c.rubber = 1;
+      } else if (state === 'race' || state === 'done') {
+        const racing = state === 'race';
+        if (racing) {
+          step(player, Input.ax, Input.pressed.jump || Input.held.jump, Input.held.boost, Input.held.brake, dt);
+          for (const c of cars) if (c.ai) ai(c, dt);
+          collide();
+        } else for (const c of cars) if (c.fin && c.ai) { c.v *= 0.98; c.s += c.v * dt; }
+        for (const c of cars) {
+          const lapNow = Math.floor(c.s / LAPLEN) + 1;
+          if (!c.fin && c.s > 0 && lapNow > c.lap) { const lt = clock - c.lapT0; c.bestLap = Math.min(c.bestLap, lt); c.lapT0 = clock; c.lap = lapNow; if (c === player && lapNow <= LAPS) { cdEl.textContent = lapNow === LAPS ? 'FINAL LAP!' : 'LAP ' + lapNow; cdEl.className = 'cd show lap'; Audio.tone(660, 0.25, 'triangle', 0.4); setTimeout(() => cdEl.className = 'cd', 1200); } }
+          if (!c.fin && c.s >= LAPS * LAPLEN) { c.fin = true; c.ft = clock - (c.s - LAPS * LAPLEN) / Math.max(5, c.v); if (c === player) { finT = 0; cdEl.textContent = 'FINISH!'; cdEl.className = 'cd show go'; } }
+        }
+        if (racing && player.fin) { finT += dt; for (const c of cars) if (!c.fin && c.s > LAPS * LAPLEN * 0.0) { } if (finT > 2.2 || cars.every(c => c.fin)) { cdEl.className = 'cd'; // let unfinished rivals be ranked by distance
+            cars.forEach(c => { if (!c.fin) { c.fin = true; c.ft = clock + (LAPS * LAPLEN - c.s) / Math.max(6, c.v); } }); showResults(); } }
+      }
+      for (const c of cars) place(c, dt);
+      updateCamera(dt); hudUpdate();
+    },
+    get dbg() { return { cars, state, clock, player }; },
+    destroy() { scene.remove(root); scene.remove(stage.group); camera.fov = 40; camera.updateProjectionMatrix(); }
+  };
+}

@@ -81,6 +81,10 @@ function makeKid() {
 
 /* ---------- Cars ---------- */
 const CARS = {
+  monkey: { n: 'Cymbal Kart', c: 0x9a6a3a, a: 0xffd23f, l: 0xffd23f },
+  clown: { n: 'Boing Buggy', c: 0xff5d73, a: 0xffffff, l: 0x4da6ff },
+  soldier: { n: 'Tin Tank', c: 0x2a5db0, a: 0xffd23f, l: 0xe63946 },
+  duck: { n: 'Quacker', c: 0xffd23f, a: 0xff8c2e, l: 0xff8c2e },
   zoomy: { n: 'Zoomy', c: 0xe63946, a: 0xffffff, l: 0x555566, pw: 'Turbo Dash', btn: 'TURBO', tag: 'Rockets ahead in a flaming dash that leaps small gaps' },
   hoppy: { n: 'Hoppy', c: 0x58c26b, a: 0xffd23f, l: 0xffd23f, pw: 'Spring Jump', btn: 'JUMP', tag: 'Spring-loaded wheel-legs bounce high over anything' },
   bubbles: { n: 'Bubbles', c: 0x4da6ff, a: 0xbff3ff, l: 0xbff3ff, pw: 'Bubble Float', btn: 'FLOAT', tag: 'Wraps up in a bubble and drifts across the sky' },
