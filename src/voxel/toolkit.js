@@ -21,7 +21,7 @@ function lights(scene, o) {
   d.position.set.apply(d.position, o.pos || [-12, 24, 10]);
   d.castShadow = true;
   const s = d.shadow; s.mapSize.set(o.map || 1024, o.map || 1024);
-  const e = o.ext || 26; s.camera.left = -e; s.camera.right = e; s.camera.top = e; s.camera.bottom = -e; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0008;
+  const e = o.ext || 26; s.camera.left = -e; s.camera.right = e; s.camera.top = e; s.camera.bottom = -e; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0008; s.normalBias = 0.03;
   scene.add(d); scene.add(d.target); return d;
 }
 const SKIN = 0xf3c9a3, HAIR = 0x9b4a32, HAIR2 = 0xb55d3d, TEE = 0x7fd36b, TEE2 = 0xc9ef9c, SHORT = 0x3a4a8c, SHOE = 0x8a4a2c, DK = 0x2b1b17;

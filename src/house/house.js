@@ -13,7 +13,7 @@ const G1 = [[-15, -8, 18, 8]];                    // upstairs
 const inR = (rs, x, z, m = R) => rs.some(r => x >= r[0] + m * (r[0] > -15 || r[1] < 8 ? 0 : 0) && x <= r[2] && z >= r[1] && z <= r[3]);
 const inRect = (r, x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
 const inStairs = (x, z) => x >= ST.x0 + 0.9 && x <= ST.x1 - 0.1 + 0.0 && z >= ST.z0 && z <= ST.z1;
-const stairY = z => Math.max(0, Math.min(FH, FH * (7 - z) / 14));
+const stairY = z => Math.max(0, Math.min(FH, FH / 14 * Math.ceil(Math.max(0, Math.min(14, 7 - z)))));
 
 // [x0,z0,x1,z1] obstacles per level (partition walls leave 4-wide doorways)
 const OB = [
@@ -46,10 +46,10 @@ export function createHouse(ctx) {
   const WU = (x0, y0, z0, x1, y1, z1, c, o) => T.WB(up, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c, o);
   // ground floor slabs
   W(-18, -0.6, -8, 18, 0, 8, 0xf0dcb8); W(-8, -0.6, 8, 4, 0, 14, 0xc9a06a);
-  W(-18, -0.6, -8, -6, 0.02, 8, 0xfff3d9); W(-6, -0.6, -8, 4, 0.02, 8, 0xd9a86c); W(4, -0.6, -8, 18, 0.02, 8, 0x8fc3ff);
-  W(-18, -0.1, -8, -15, 0.03, 8, 0xe8d6ff);
+  W(-15, -0.6, -8, -6, 0.02, 8, 0xfff3d9); W(-6, -0.6, -8, 4, 0.025, 8, 0xd9a86c); W(4, -0.6, -8, 18, 0.03, 8, 0x8fc3ff);
+  W(-18, -0.1, -7, -15, 0.0, 8, 0xe8d6ff);
   // checker kitchen
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) W(-15 + i * 1.8, 0.02, -8 + j * 2, -15 + i * 1.8 + 1.8, 0.05, -6 + j * 2, 0xffffff);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) W(-15 + i * 1.8 + .01, 0.02, -8 + j * 2 + .01, -15 + i * 1.8 + 1.79, 0.045, -6 + j * 2 - .01, 0xffffff);
   // back + left walls (both levels), low partitions
   W(-18.4, 0, -8.4, 18.4, FH, -8, 0xfbeedb); W(-18.4, 0, -8, -18, FH, 8, 0xf1dfc8);
   W(-18.5, FH - 0.2, -8.5, 18.5, FH, -7.9, 0xd9b98a);
@@ -58,15 +58,15 @@ export function createHouse(ctx) {
   // balcony rail
   W(-8, 0, 13.7, 4, 1.2, 14, 0x9b6b3c); W(-8, 0, 8, -7.7, 1.2, 14, 0x9b6b3c); W(3.7, 0, 8, 4, 1.2, 14, 0x9b6b3c);
   // stairs (west corridor)
-  for (let i = 0; i < 14; i++) W(-18, 0, 7 - (i + 1), -15, FH * (i + 1) / 14, 7 - i, i % 2 ? 0xd6b88c : 0xe6cba0);
-  W(-15.2, 0, -7, -15, FH, 7, 0xf3d5ff);
+  for (let i = 0; i < 14; i++) W(-17.97 + i * 0.001, 0.02, 7 - (i + 1) + 0.002, -15.03 - i * 0.001, FH * (i + 1) / 14 - 0.01 * (i % 2), 7 - i - 0.002, i % 2 ? 0xd6b88c : 0xe6cba0);
+  W(-15.25, 0, -7, -15.08, FH, 7, 0xf3d5ff);
   // upstairs
-  WU(-15, FH - 0.6, -8, 18, FH, 8, 0xe8d6ff); WU(-18, FH - 0.6, -8, -15, FH, -7, 0xe8d6ff);
+  WU(-15, FH - 0.6, -8, 18, FH, 8, 0xe8d6ff); WU(-18, FH - 0.6, -8, -15, FH - 0.01, -7, 0xe8d6ff);
   WU(-15, FH + 0.0, -8, -2, FH + 0.04, 8, 0xe6d1ff); WU(-2, FH, -8, 8, FH + 0.04, 8, 0xc9d3dd); WU(8, FH, -8, 18, FH + 0.04, 8, 0x55556a);
   WU(-18.4, FH, -8.4, 18.4, FH * 2, -8, 0xd9c8f5); WU(-18.4, FH, -8, -18, FH * 2, 8, 0xcbb8ee); WU(-18.5, FH * 2 - 0.2, -8.5, 18.5, FH * 2, -7.9, 0xb69be6);
   const partU = (x, a, b) => WU(x - .3, FH, a, x + .3, FH + 3, b, 0xcdb4f0);
   partU(-2, -8, -2.5); partU(-2, 2.5, 8); partU(8, -8, -2.5); partU(8, 2.5, 8);
-  W(-15.2, FH, -7, -15, FH + 1.2, 7, 0xf3d5ff);
+  W(-15.25, FH, -7, -15.08, FH + 1.2, 7, 0xf3d5ff);
   // ---- furniture (ground)
   W(-14.8, 0, -8, -7.2, 2.6, -6.2, 0xe8f0f8); W(-14.8, 2.6, -8, -7.2, 2.9, -6.2, 0x7a8fa6);                 // counter
   W(-13, 0, -7, -9, 6, -4.3, 0xf4f8ff); W(-13, 3.2, -4.3, -9, 3.4, -4.25, 0x9fb4c8); W(-12.6, 4, -4.3, -12.3, 5.4, -4.2, 0x9fb4c8); // fridge
@@ -82,7 +82,7 @@ export function createHouse(ctx) {
   const din = new THREE.Group(); root.add(din); din.position.set(14, 0, -6.6); T.WB(din, 0, 0, 0, 3.4, 2.6, 2, 0x58c26b); T.WB(din, 1.8, 1.6, 0, 1.8, 2.2, 1.6, 0x6ad87d); T.WB(din, 2.4, 3.2, 0.95, .35, .35, .2, 0x111111); T.WB(din, -2.4, 0.5, 0, 1.6, .9, .9, 0x58c26b); for (let i = 0; i < 4; i++) T.WB(din, -1.2 + i * .8, 2.6, 0, .5, .6, .4, 0xffd23f);
   W(10, 0, 2.5, 16.5, 0.35, 6.5, 0xff8c2e); W(11, 0.35, 3.2, 15.5, 0.5, 5.8, 0x333344); for (let i = 0; i < 6; i++) W(11 + i * .85, 0.5, 4.3, 11.4 + i * .85, 0.52, 4.7, 0xffffff);
   // balcony plants + toy rug
-  W(-7.4, 0, 12.2, -6, 1.4, 13.6, 0x7fd36b); W(2, 0, 12.2, 3.4, 1.8, 13.6, 0x58c26b); W(-8, -0.6, 8, 4, 0.03, 14, 0xc9a06a);
+  W(-7.4, 0, 12.2, -6, 1.4, 13.6, 0x7fd36b); W(2, 0, 12.2, 3.4, 1.8, 13.6, 0x58c26b); 
   // ---- furniture (upstairs)
   WU(-12.4, FH, -8, -7.6, FH + 1.3, -4.6, 0x4da6ff); WU(-12.4, FH + 1.3, -8, -7.6, FH + 1.7, -6.5, 0xffffff); WU(-12.4, FH + 1.3, -6.5, -7.6, FH + 1.9, -4.6, 0xffd23f);
   WU(-13, FH, 4.2, -9.6, FH + 4.2, 8, 0xc58a52); WU(-13, FH + 1, 4.1, -11.4, FH + 4, 4.2, 0xa86f38);
@@ -102,10 +102,9 @@ export function createHouse(ctx) {
   });
   // kid + zoomy
   const kid = T.makeKid(); root.add(kid.root);
-  const car = T.makeCar(Save.data.car || 'zoomy'); root.add(car.g); car.g.scale.setScalar(0.8);
+  const car = T.makeCar(Save.data.car || 'zoomy'); root.add(car.g); car.g.scale.setScalar(0.62);
   const S = { x: -8, z: 1, y: FH, state: 'G1', face: 0, t: 0, walk: 0 };
-  car.g.position.set(S.x - 1.8, FH, S.z + 1);
-  // card
+    // card
   const card = document.createElement('div'); card.className = 'padcard'; card.style.display = 'none'; ui.appendChild(card);
   const hud = document.createElement('div'); hud.className = 'where'; ui.appendChild(hud);
   const bt = document.createElement('button'); bt.className = 'backbtn'; bt.textContent = 'TITLE'; bt.onclick = () => { Audio.back(); go('title'); }; ui.appendChild(bt);
@@ -151,19 +150,21 @@ export function createHouse(ctx) {
         if (!ax && !az) continue; let nx = S.x + ax, nz = S.z + az; const ns = stateOf(nx, nz);
         if (ns) { if (ns !== 'S') [nx, nz] = collide(nx, nz, ns === 'G0' ? 0 : 1); if (stateOf(nx, nz)) { S.x = nx; S.z = nz; S.state = stateOf(nx, nz); } }
       }
-      S.y = S.state === 'G0' ? 0 : S.state === 'G1' ? FH : stairY(S.z);
+      const ty = S.state === 'G0' ? 0 : S.state === 'G1' ? FH : stairY(S.z); S.y += (ty - S.y) * Math.min(1, dt * 22); if (Math.abs(ty - S.y) < 0.003) S.y = ty;
       const m = Math.hypot(Input.ax, Input.ay);
       if (m > 0.12) { const tgt = Math.atan2(Input.ax, Input.ay); S.face = T.turnTo(S.face, tgt, dt * 14); S.walk += dt * 11 * m; }
       else S.walk *= 0.85;
       kid.root.position.set(S.x, S.y, S.z); kid.root.rotation.y = S.face;
-      const sw = Math.sin(S.walk) * 0.8 * Math.min(1, m * 1.5 + 0.0); kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; kid.arms[0].rotation.x = Math.PI / 2 + sw * .6 - 0.0; kid.arms[1].rotation.x = Math.PI / 2 - sw * .6;
+      const sw = Math.sin(S.walk) * 0.8 * Math.min(1, m * 1.5 + 0.0); kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; 
       kid.root.position.y += Math.abs(Math.sin(S.walk)) * 0.07 * Math.min(1, m * 2);
-      // zoomy follows
-      const bx = S.x - Math.sin(S.face) * 2.2, bz = S.z - Math.cos(S.face) * 2.2, k = 1 - Math.pow(0.001, dt);
-      const dx = bx - car.g.position.x, dz = bz - car.g.position.z; if (Math.hypot(dx, dz) > 0.05) { car.g.position.x += dx * k * 0.9; car.g.position.z += dz * k * 0.9; car.g.rotation.y = T.turnTo(car.g.rotation.y, Math.atan2(dx, dz), dt * 10); T.spinWheels(car, Math.hypot(dx, dz) * 2.2); }
-      car.g.position.y += (S.y - car.g.position.y) * Math.min(1, dt * 10);
+      // Kaustubh holds Zoomy in his hand; wheels spin while he walks
+      kid.root.updateMatrixWorld(true);
+      T.holdPose(kid, car, -0.45, 1.45, 1.35 + Math.sin(S.walk * 2) * 0.04 * Math.min(1, m * 2), 0.12);
+      kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; T.spinWheels(car, m * dt * 14);
+      car.g.rotation.z = Math.sin(S.walk) * 0.06 * Math.min(1, m * 2);
       // cutaway + camera
       up.visible = !(S.state === 'G0' || (S.state === 'S' && S.y < FH * 0.45));
+      for (const o of padObjs) o.lab.visible = o.p.lv ? up.visible : !up.visible || S.state === 'G0';
       camT.x += (S.x - camT.x) * Math.min(1, dt * 5); camT.y += (S.y - camT.y) * Math.min(1, dt * 4); camT.z += (S.z - camT.z) * Math.min(1, dt * 5);
       camera.position.set(camT.x, camT.y + 17, camT.z + 20); camera.lookAt(camT.x, camT.y + 1.5, camT.z - 1.5);
       // pads
