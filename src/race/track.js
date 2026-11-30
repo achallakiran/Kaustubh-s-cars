@@ -18,7 +18,7 @@ const elev = u => BRIDGE_H * plat(u, UC1, 0.04, 0.125) + 0.9 * plat(u, 0.52, 0, 
 export function TP(u) {
   u = ((u % 1) + 1) % 1; const p = base(u * 6.283185307), q = base((u + 0.0004) * 6.283185307), r = base((u - 0.0004) * 6.283185307);
   let tx = q[0] - r[0], tz = q[1] - r[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-  return { x: p[0], z: p[1], y: elev(u), tx, tz, lx: tz, lz: -tx, u };
+  return { x: p[0], z: p[1], y: elev(u), tx, tz, lx: -tz, lz: tx, u };
 }
 export const ZONES = [{ a: 0.47, b: 0.50, k: 'cushion', c: 0xff8fb8 }, { a: 0.64, b: 0.69, k: 'shag', c: 0x59c46a }, { a: 0.775, b: 0.815, k: 'goo', c: 0xa66cff }];
 export const zoneAt = u => ZONES.find(z => u >= z.a && u < z.b);
@@ -35,13 +35,13 @@ export const LAPLEN = cum[RAW];
 const N = Math.round(LAPLEN / STEP); export const TABLE = [];
 { let j = 0; for (let i = 0; i < N; i++) { const d = i / N * LAPLEN; while (j < RAW - 1 && cum[j + 1] < d) j++; const f = (d - cum[j]) / ((cum[j + 1] - cum[j]) || 1); const a = raw[j], b = raw[j + 1];
   const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f, l = Math.hypot(tx, tz) || 1;
-  TABLE.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, tx: tx / l, tz: tz / l, lx: tz / l, lz: -tx / l, u: d / LAPLEN, d }); } }
+  TABLE.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, tx: tx / l, tz: tz / l, lx: -tz / l, lz: tx / l, u: d / LAPLEN, d }); } }
 const out = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lx: 1, lz: 0, u: 0, slope: 0 };
 // sample at distance d (wraps). Returns a shared object: copy values if you need to keep them.
 export function sampleAt(d) {
   d = ((d % LAPLEN) + LAPLEN) % LAPLEN; const f = d / LAPLEN * N, i = Math.floor(f) % N, k = (i + 1) % N, t = f - Math.floor(f), a = TABLE[i], b = TABLE[k];
   out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = a.z + (b.z - a.z) * t; out.tx = a.tx + (b.tx - a.tx) * t; out.tz = a.tz + (b.tz - a.tz) * t;
-  const l = Math.hypot(out.tx, out.tz) || 1; out.tx /= l; out.tz /= l; out.lx = out.tz; out.lz = -out.tx; out.u = d / LAPLEN; out.slope = (b.y - a.y) / STEP; return out;
+  const l = Math.hypot(out.tx, out.tz) || 1; out.tx /= l; out.tz /= l; out.lx = -out.tz; out.lz = out.tx; out.u = d / LAPLEN; out.slope = (b.y - a.y) / STEP; return out;
 }
 export const startDist = START_U * LAPLEN;
 export const hasRoad = u => !(u > GAP[0] && u < GAP[1]);
