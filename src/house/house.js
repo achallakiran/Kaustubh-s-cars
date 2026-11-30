@@ -24,18 +24,20 @@ const OB = [
    [-12.4, -8, -7.6, -4.6] /*bed*/, [-13, 4.2, -9.6, 8] /*wardrobe*/, [-6, -8, -3, -6.6] /*shelf*/, [2, -8, 6, -6] /*desk*/, [9, -8, 12, -6.5] /*attic door frame*/]
 ];
 // pads: id, label, x, z, level, kind
-const PADS = [
+const PADS_ALL = [
   { id: 'toy', x: 8, z: -2.2, lv: 0, kind: 'stage' }, { id: 'dino', x: 14, z: -2.2, lv: 0, kind: 'stage' },
   { id: 'hot', x: 13, z: 0.4, lv: 0, kind: 'stage' },
   { id: 'fridge', x: -11, z: -2.6, lv: 0, kind: 'stage' }, { id: 'gadgets', x: -1.2, z: -4, lv: 0, kind: 'stage' },
   { id: 'sofa', x: -1, z: 1.4, lv: 0, kind: 'stage' }, { id: 'garden', x: -2, z: 11, lv: 0, kind: 'stage' },
-  { id: 'nemesis', x: 1.8, z: -4, lv: 0, kind: 'locked', name: 'Nemesis Attic', color: 0x222233, msg: 'The dark stairs are chained shut. Beat all seven stages first!' },
   { id: 'toybox', x: -6.6, z: -3.8, lv: 1, kind: 'menu', name: 'Toy Box', color: 0xff9a3c, msg: 'Toy Box (your cars) opens in a later update!' },
   { id: 'wardrobe', x: -11.5, z: 3, lv: 1, kind: 'menu', name: 'Wardrobe', color: 0x7b4fd0, msg: 'Wardrobe (costumes) opens in a later update!' },
   { id: 'trophy', x: -4.5, z: -5, lv: 1, kind: 'menu', name: 'Trophy Shelf', color: 0xf6c21c, msg: 'Your medals will shine here!' },
   { id: 'library', x: 4, z: 0, lv: 1, kind: 'stage' },
-  { id: 'attic', x: 10.5, z: -4.8, lv: 1, kind: 'locked', name: 'Attic Door', color: 0x333344, msg: 'The attic door is locked. Something grumbles inside…' },
 ];
+
+// Stage touch-zones are switched on per stage when that stage is built (M2+). No labels or circles in the house.
+const ACTIVE = new Set([]);
+const PADS = PADS_ALL.filter(p => ACTIVE.has(p.id));
 
 export function createHouse(ctx) {
   const { scene, camera, ui, go, toast } = ctx; const root = new THREE.Group(); scene.add(root);
@@ -74,8 +76,6 @@ export function createHouse(ctx) {
   W(-4.2, 0, 3.4, 2.2, 1.4, 5.6, 0xff5d73); W(-4.2, 1.4, 5.1, 2.2, 3.1, 5.6, 0xff7b8d); W(-4.5, 0, 3.4, -4.2, 2.2, 5.6, 0xe84a63); W(2.2, 0, 3.4, 2.5, 2.2, 5.6, 0xe84a63); // sofa
   W(-4, 0, -8, 1.5, 1.4, -6, 0x6b4a2f); W(-3.4, 1.4, -7.8, 0.9, 4.6, -7.4, 0x20202c); W(-3.1, 1.7, -7.4, 0.6, 4.3, -7.36, 0x4db6ff, { emissive: 0x2277cc });
   const rob = new THREE.Group(); root.add(rob); rob.position.set(-1.25, 4.6, -7.4); T.WB(rob, 0, 0, 0, 1.4, 1.1, 1.1, 0xc0c6d4); T.WB(rob, -.3, .45, .56, .25, .25, .1, 0x66ff99, { emissive: 0x22aa55 }); T.WB(rob, .3, .45, .56, .25, .25, .1, 0x66ff99, { emissive: 0x22aa55 }); T.WB(rob, 0, 1.1, 0, .12, .5, .12, 0x888888); T.WB(rob, 0, 1.65, 0, .3, .3, .3, 0xff4d4d, { emissive: 0xaa2222 }); T.WB(rob, 0, 1.15, 0, 1.2, .25, 1.0, 0xffd23f);
-  for (let i = 0; i < 5; i++) W(0.8 + i * 0.5, 0, -7, 1.3 + i * 0.5, 0.5 + i * 0.4, -5.6, 0x1a1a24); W(1.4, 3.0, -7.9, 3.4, 5, -7.5, 0x15151e); // dark stairs + chain
-  W(1.0, 0.8, -5.8, 3.4, 0.95, -5.7, 0x888899);
   // toy room: gorilla, dino, track
   const gor = new THREE.Group(); root.add(gor); gor.position.set(8, 0, -6.6);
   T.WB(gor, 0, 0, 0, 3.6, 3, 2.4, 0x6b4a32); T.WB(gor, 0, 3, 0.2, 2.2, 1.8, 1.8, 0x7a5638); T.WB(gor, 0, 3.4, 1.15, 1.4, 0.8, 0.3, 0xe8c9a0); T.WB(gor, -.5, 4, 1.1, .3, .3, .2, 0x111111); T.WB(gor, .5, 4, 1.1, .3, .3, .2, 0x111111); T.WB(gor, -2.3, .4, 0, 1, 2.6, 1.2, 0x6b4a32); T.WB(gor, 2.3, .4, 0, 1, 2.6, 1.2, 0x6b4a32);
@@ -90,6 +90,10 @@ export function createHouse(ctx) {
   WU(2, FH, -8, 6, FH + 1.6, -6, 0x9a6b3c); WU(-1.6, FH, -8, 1, FH + 5, -7, 0x7a5030); WU(6.5, FH, -8, 7.6, FH + 5, -7, 0x7a5030); for (let i = 0; i < 6; i++) WU(-1.4, FH + 0.8 + i * .75, -7.1, .8, FH + 1.3 + i * .75, -6.9, [0xff5d73, 0x4da6ff, 0xffd23f, 0x7fd36b][i % 4]);
   WU(9, FH, -8, 12, FH + 4.8, -6.5, 0x3a3a4c); WU(9.4, FH + .4, -6.7, 11.6, FH + 4.4, -6.5, 0x20202c); WU(10.3, FH + 2, -6.45, 10.7, FH + 2.6, -6.3, 0xffd23f);
   WU(3, FH, 2, 5, FH + 0.1, 4, 0x8899aa);
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#c4161c'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(8, 8, 240, 112);
+    x.fillStyle = '#fff'; x.font = '900 54px Arial Rounded MT Bold, Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STAY', 128, 42); x.fillText('OUT!', 128, 90);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); sg.position.set(10.5, FH + 3.3, -6.47); up.add(sg); }
+  WU(9.2, FH, -6.55, 11.8, FH + 4.6, -6.5, 0x000000); WU(11.0, FH + 1.9, -6.5, 11.3, FH + 2.2, -6.4, 0x888888);
   // pads
   const padObjs = PADS.map(p => {
     const S = STAGES[p.id]; p.name = p.name || S.name; p.color = p.color || S.color;
@@ -159,7 +163,7 @@ export function createHouse(ctx) {
       kid.root.position.y += Math.abs(Math.sin(S.walk)) * 0.07 * Math.min(1, m * 2);
       // Kaustubh holds Zoomy in his hand; wheels spin while he walks
       kid.root.updateMatrixWorld(true);
-      T.holdPose(kid, car, -0.45, 1.45, 1.35 + Math.sin(S.walk * 2) * 0.04 * Math.min(1, m * 2), 0.12);
+      T.holdPose(kid, car, -0.15, 2.0, 0.85 + Math.sin(S.walk * 2) * 0.04 * Math.min(1, m * 2), 0.2);
       kid.legs[0].rotation.x = sw; kid.legs[1].rotation.x = -sw; T.spinWheels(car, m * dt * 14);
       car.g.rotation.z = Math.sin(S.walk) * 0.06 * Math.min(1, m * 2);
       // cutaway + camera
