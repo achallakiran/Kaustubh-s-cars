@@ -22,7 +22,7 @@ const dElev = u => { let h = 3.6 + 1.5 * Math.sin(6.2832 * 3 * u + 0.7) + 1.0 * 
   let F = plat(u, 0.965, 0.02, 0.06); for (const c of DGAP) F = Math.max(F, plat(u, c, 0.02, 0.055)); return 3.6 + (h - 3.6) * (1 - F); };
 const CFG = {
   toy: {
-    base: toyBase, bridge: 9, start: 0.945, pads: [0.975, 0.125, 0.31, 0.425, 0.625, 0.84], gaps: [{ a: 0.436, b: 0.4445, l0: null, l1: null }],
+    base: toyBase, bridge: 9, start: 0.945, pads: [0.975, 0.125, 0.31, 0.425, 0.625, 0.84], gaps: [],
     zones: [{ a: 0.47, b: 0.50, k: 'cushion', c: 0xff8fb8 }, { a: 0.64, b: 0.69, k: 'shag', c: 0x59c46a }, { a: 0.775, b: 0.815, k: 'goo', c: 0xa66cff }],
     haz: { ball: [0.06, 0.15, 0.34, 0.585, 0.73], pop: [0.105, 0.39, 0.555, 0.82], duck: [0.03, 0.30, 0.60], drum: [0.12, 0.62], box: [0.07, 0.36, 0.58, 0.86], baby: false, boulder: false },
     elev: u => BRIDGE_H() * plat(u, UC1, 0.04, 0.125) + 0.9 * plat(u, 0.52, 0, 0.03) + 0.6 * plat(u, 0.90, 0, 0.025),

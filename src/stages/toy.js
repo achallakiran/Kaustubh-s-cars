@@ -99,7 +99,7 @@ export function buildToyStage(scene) {
   for (const u of BOOST_PADS) { const p = TP(u), grp = new THREE.Group(); placeAt(grp, p, 0, 0.08); g.add(grp); WB(grp, 0, 0, 0, TW * 0.8, 0.06, 4.6, 0xffe14d, { emissive: 0x665200 });
     for (let k = 0; k < 3; k++) for (const lat of [-10.5, -7, -3.5, 0, 3.5, 7, 10.5]) for (const s of [-1, 1]) { const c = WB(grp, lat + s * 0.45, 0.06, -1.0 + k * 1.0, 1.2, 0.07, 0.24, 0xff7a00); c.rotation.y = s * 0.8; } }
   // kicker ramp lip before the gap
-  { const p = TP(GAP[0] - 0.004), grp = new THREE.Group(); placeAt(grp, p, 0, 0); g.add(grp); WB(grp, 0, 0, 0, TW - 0.2, 0.5, 1.6, 0xffd23f); }
+  if (GAP[0] < 1) { const p = TP(GAP[0] - 0.004), grp = new THREE.Group(); placeAt(grp, p, 0, 0); g.add(grp); WB(grp, 0, 0, 0, TW - 0.2, 0.5, 1.6, 0xffd23f); }
   // start gantry (tall: clears the chase camera)
   { const p = TP(START_U), grp = new THREE.Group(); placeAt(grp, p, 0, 0); g.add(grp);
     for (const s of [-1, 1]) for (let k = 0; k < 9; k++) T.abc(grp, s * (TW / 2 + 1.0), k * 1.3, 0, 1.3, [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b][(k + (s > 0 ? 2 : 0)) % 4], 'STARTGOAL'[(k + (s > 0 ? 4 : 0)) % 9], 0);
