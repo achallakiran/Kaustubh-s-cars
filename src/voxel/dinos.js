@@ -121,3 +121,30 @@ export function makeCheerer(kind = 0, seed = 0) {
   const m = P.mesh(), g = new THREE.Group(); g.add(m); g.userData.ph = seed * 1.7;
   return { g, update(t, near) { const sp = near ? 9 : 5, f = t * sp + g.userData.ph; g.position.y = Math.abs(Math.sin(f)) * (near ? 0.55 : 0.28); m.rotation.z = Math.sin(f) * 0.14; m.rotation.y = Math.sin(f * 0.5) * 0.25; } };
 }
+
+/* ---------- Toy fans (teddy, robot, tin soldier) for the toy-room grandstands ---------- */
+export function makeToyFan(kind = 0, seed = 0) {
+  const W = 0xffffff, K = 0x222222, P = part(), flag = [0xff5d73, 0xffd23f, 0x7fe0ff, 0x7fd36b][seed % 4];
+  if (kind === 0) {   // teddy bear
+    const f = [0xb9783a, 0xd9a066, 0x8a5a33][seed % 3];
+    P.box(-3.2, 0, -2, 2.4, 3.6, 3.6, sh(f, 0.85)).box(0.8, 0, -2, 2.4, 3.6, 3.6, sh(f, 0.85)).box(-3.6, 3.6, -3, 7.2, 5.4, 5.6, f).box(-2.2, 4, 2.6, 4.4, 3.8, 0.4, 0xf2d3a0)
+      .box(-5.8, 6.8, -1, 2.2, 5.4, 2.2, f, 0, 0, 0.5).box(3.6, 6.8, -1, 2.2, 5.4, 2.2, f, 0, 0, -0.5)
+      .box(-3.4, 9, -2.8, 6.8, 5.6, 5.6, f).box(-4.4, 13.6, -1.6, 2.2, 2.2, 2.2, f).box(2.2, 13.6, -1.6, 2.2, 2.2, 2.2, f).box(-1.6, 9.8, 2.8, 3.2, 2.4, 0.6, 0xf2d3a0)
+      .box(-2.4, 11.6, 2.8, 1.2, 1.4, 0.4, K).box(1.2, 11.6, 2.8, 1.2, 1.4, 0.4, K).box(-0.6, 10.6, 3.2, 1.2, 0.9, 0.4, K).box(-0.6, 9.6, 3.2, 1.2, 0.5, 0.3, 0xff5d73)
+      .box(-5.6, 12, 0.2, 0.5, 8, 0.5, 0x7a4f2b).box(-5.6, 18, 0.2, 3.6, 2.4, 0.4, flag, 0, 0, 0);
+  } else if (kind === 1) {   // robot
+    const f = [0xc0c6d4, 0x9fb4c8, 0xe8e8f0][seed % 3];
+    P.box(-3, 0, -1.6, 2.2, 3.6, 3.2, 0x555a70).box(0.8, 0, -1.6, 2.2, 3.6, 3.2, 0x555a70).box(-3.6, 3.6, -2.6, 7.2, 5.6, 5.2, f).box(-1.6, 4.4, 2.6, 3.2, 3, 0.4, 0x66ff99).box(-2.8, 5.2, 2.7, 1, 1, 0.3, 0xff5d73)
+      .box(-5.8, 6.8, -0.8, 2, 5.4, 2, 0x8890a8, 0, 0, 0.5).box(3.8, 6.8, -0.8, 2, 5.4, 2, 0x8890a8, 0, 0, -0.5)
+      .box(-3.2, 9.2, -2.6, 6.4, 5, 5.2, f).box(-2.2, 11.2, 2.6, 1.6, 1.8, 0.4, 0x66ff99).box(0.6, 11.2, 2.6, 1.6, 1.8, 0.4, 0x66ff99).box(-1.4, 9.8, 2.6, 2.8, 0.6, 0.4, K).box(-0.4, 14.2, -0.4, 0.8, 2.4, 0.8, 0x888888).box(-1, 16.6, -1, 2, 2, 2, 0xff4d4d)
+      .box(-5.6, 12, 0, 0.5, 8, 0.5, 0x888888).box(-5.6, 18, 0, 3.6, 2.4, 0.4, flag);
+  } else {   // tin soldier
+    P.box(-2.6, 0, -1.6, 2, 4.4, 3.2, 0x2a4a9a).box(0.6, 0, -1.6, 2, 4.4, 3.2, 0x2a4a9a).box(-3.4, 4.4, -2.4, 6.8, 5.6, 4.8, 0xd9302a).box(-0.4, 4.4, 2.4, 0.8, 5.6, 0.3, 0xffd23f).box(-3.4, 8, 2.4, 6.8, 0.8, 0.3, 0xffd23f)
+      .box(-5.6, 6.8, -0.8, 2, 5.4, 2, 0xd9302a, 0, 0, 0.5).box(3.6, 6.8, -0.8, 2, 5.4, 2, 0xd9302a, 0, 0, -0.5)
+      .box(-2.8, 10, -2.4, 5.6, 4.8, 4.8, 0xf2b98c).box(-1.8, 12, 2.4, 1.2, 1.2, 0.4, K).box(0.6, 12, 2.4, 1.2, 1.2, 0.4, K).box(-1, 10.8, 2.4, 2, 0.7, 0.4, 0xd9483a)
+      .box(-3, 14.8, -2.6, 6, 6.8, 5.2, 0x222a55).box(-3.4, 14.4, -3, 6.8, 1, 6, 0xffd23f).box(-0.8, 20, -0.8, 1.6, 1.6, 1.6, 0xff4d4d)
+      .box(5.2, 11, 0, 0.5, 9, 0.5, 0x7a4f2b).box(5.2, 17, 0, 3.6, 2.4, 0.4, flag);
+  }
+  const m = P.mesh(), g = new THREE.Group(); g.add(m);
+  return { g, update(t, near) { const sp = near ? 9 : 5, f = t * sp + seed * 1.7; g.position.y = Math.abs(Math.sin(f)) * (near ? 0.6 : 0.3); m.rotation.z = Math.sin(f) * 0.14; m.rotation.y = Math.sin(f * 0.5) * 0.25; } };
+}

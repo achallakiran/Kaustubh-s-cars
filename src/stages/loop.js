@@ -1,6 +1,7 @@
 // Loop-de-Loop Speedway: a glow-in-the-dark plastic toy track on stilts, in a kid's room at night.
 // The ribbon (deck, rails, stilts) is built from the road frame table, so loops and banked bends come out right by construction.
 import * as T from '../voxel/toolkit.js';
+import { makeToyFan } from '../voxel/dinos.js';
 import { skyDome, checkerTex } from './toy.js';
 import { TABLE, LAPLEN, START_U, BOOST_PADS, SPANS, sampleAt } from '../race/track.js';
 const THREE = window.THREE;
@@ -76,6 +77,7 @@ export function buildLoopStage(scene) {
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(t.hw * 2, 1.6), new THREE.MeshBasicMaterial({ map: checkerTex(), side: THREE.DoubleSide })); ban.position.set(0, 10.6, 0); gr.add(ban);
     WB(gr, 0, 0.03, 0, t.hw * 2, 0.05, 0.7, 0xffffff); }
 
+  const far2 = (x, z, i0) => { let best = 1e9; for (let i = 0; i < N; i += 4) { const di = Math.min(Math.abs(i - i0), N - Math.abs(i - i0)); if (di < 14) continue; const t = TABLE[i], dd = Math.hypot(t.x - x, t.z - z); if (dd < best) best = dd; } return best; };
   /* ---------- toy-room scenery: giant blocks, lamps, toy trees ---------- */
   const far = (x, z) => { let best = 1e9; for (let i = 0; i < N; i += 6) { const t = TABLE[i]; const d = Math.hypot(t.x - x, t.z - z); if (d < best) best = d; } return best; };
   { const bl = [], BC = [0xff5d73, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff, 0xff9a3c]; let tries = 0; while (bl.length < 46 && tries++ < 600) { const x = (rnd() - 0.5) * 640, z = (rnd() - 0.5) * 460; if (far(x, z) < 32) continue; bl.push([x, z, 8 + rnd() * 16, rnd() * 3, BC[(rnd() * 6) | 0]]); }
@@ -84,7 +86,17 @@ export function buildLoopStage(scene) {
   for (let k = 0; k < 14; k++) { let x, z, tr = 0; do { x = (rnd() - 0.5) * 560; z = (rnd() - 0.5) * 380; } while (far(x, z) < 26 && tr++ < 80); const lp = new THREE.Group(); lp.position.set(x, 0, z); g.add(lp); WB(lp, 0, 0, 0, 0.8, 9, 0.8, 0x555a70); WB(lp, 0, 9, 0, 3, 1.4, 3, 0xffe9a0, { emissive: 0xffd36a }); }
   for (let k = 0; k < 22; k++) { let x, z, tr = 0; do { x = (rnd() - 0.5) * 620, z = (rnd() - 0.5) * 440; } while (far(x, z) < 22 && tr++ < 80); const tt = new THREE.Group(); tt.position.set(x, 0, z); g.add(tt); WB(tt, 0, 0, 0, 1.4, 3, 1.4, 0x7a4f2b); WB(tt, 0, 3, 0, 6, 4, 6, 0x2f9a45); WB(tt, 0, 6.6, 0, 4, 3.4, 4, 0x45b85a); }
 
+
+  /* ---------- toy-block grandstands with cheering toy fans (teddies, robots, tin soldiers) ---------- */
+  o.fans = []; { const spots = [[START_U - 0.012, 1], [START_U - 0.012, -1], [START_U + 0.02, 1], [0.15, -1], [0.27, 1], [0.38, -1], [0.5, 1], [0.62, -1], [0.7, 1], [0.78, -1], [0.88, 1]], BC = [0xff5d73, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff, 0xff9a3c];
+    const blocks = []; let n = 0;
+    spots.forEach(([u, side], si) => { const i = Math.round(((u % 1) + 1) % 1 * N) % N, t = TABLE[i]; if (t.lp >= 0) return; const off = side * (t.hw + 8), cx = t.x + t.lx * off, cz = t.z + t.lz * off, top = Math.max(1.2, t.y - 0.2); if (far2(cx, cz, i) < t.hw + 5) return;
+      blocks.push([cx, cz, top, 12, Math.atan2(t.tx, t.tz), BC[si % 6]]);
+      for (let k = 0; k < 5; k++) { const fan = makeToyFan(k % 3, n), a = (k - 2) * 2.5; fan.g.position.set(cx + t.tx * a * 1.4 + t.lx * side * (k % 2 ? 1.2 : -0.6) * -1, top, cz + t.tz * a * 1.4 + t.lz * side * (k % 2 ? 1.2 : -0.6) * -1); fan.g.rotation.y = Math.atan2(-side * t.lx, -side * t.lz) + (rnd() - 0.5) * 0.4; fan.g.scale.setScalar(1.55); g.add(fan.g); o.fans.push(fan); n++; } });
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), blocks.length || 1); m.frustumCulled = false; const d = new THREE.Object3D(), c = new THREE.Color();
+    blocks.forEach((b, k) => { d.position.set(b[0], b[2] / 2, b[1]); d.scale.set(12, b[2], 12); d.rotation.set(0, b[4], 0); d.updateMatrix(); m.setMatrixAt(k, d.matrix); m.setColorAt(k, c.setHex(b[5])); }); m.count = blocks.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.castShadow = true; g.add(m); }
+
   o.light = T.lights(scene, { pos: [-60, 150, 90], ext: 220, map: 2048, hemi: 0.55, amb: 0.3, sunI: 0.75, sun: 0xffe0c0, sky: 0x9fa8ff, ground: 0x5a4a8a });
-  o.update = (t, pl) => { padMat.color.setScalar(0.85 + 0.15 * Math.sin(t * 6)); };
+  o.update = (t, pl) => { padMat.color.setScalar(0.85 + 0.15 * Math.sin(t * 6)); o.fans.forEach(f => { f.update(t, pl && Math.hypot((pl.px || 0) - f.g.position.x, (pl.pz || 0) - f.g.position.z) < 36); }); };
   return o;
 }

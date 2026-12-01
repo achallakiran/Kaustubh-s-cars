@@ -4,6 +4,7 @@ import { Input, bindPad } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
 import { makeStego, makeRex } from '../voxel/dinos.js';
+import { makeGP, TEAMS } from '../voxel/gpcars.js';
 import { sampleAt, LAPLEN, TABLE, TW, GAPS, zoneAt, hasRoad, startDist, BOOST_PADS, setTrack, FRAMED, SPANS } from './track.js';
 import { buildLoopStage } from '../stages/loop.js';
 import { makeMonkey, makeClown, makeSoldier, makeDuckie, makeDino, seatChar } from '../voxel/characters.js';
@@ -15,7 +16,7 @@ let LAPS = 4; const VLOOP = 8.8, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE =
 const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64] };
 const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05 } };
 const STAGEDEF = {
-  loop: { build: buildLoopStage, laps: 3, boss: 'gp', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
+  loop: { build: buildLoopStage, laps: 3, boss: 'gp0', rivals: [['gp0', 'Varenne', 1.0, 'defender'], ['gp1', 'Okoye', 0.97, 'aggressive'], ['gp2', 'Holmström', 0.94, 'smooth'], ['gp3', 'Marsh', 0.91, 'rookie']], runners: { gp0: { k: 'gp', team: 0, sc: 0.85 }, gp1: { k: 'gp', team: 2, sc: 0.85 }, gp2: { k: 'gp', team: 1, sc: 0.85 }, gp3: { k: 'gp', team: 4, sc: 0.85 } } },
   toy: { build: buildToyStage, boss: 'monkey', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
   dino: { build: buildDinoStage, fall: -4.2, boss: 'trex', runners: { trex: { k: 'rex', sc: 1.35, o: {} }, tric: { k: 'stego', sc: 1.5, o: { col: 0x4da6ff, plateA: 0xffffff, plateB: 0xffd23f, band: 0xff5d73 } }, stego: { k: 'stego', sc: 1.5, o: { hat: true } }, ptero: { k: 'stego', sc: 1.5, o: { col: 0xe58bd8, glasses: true, plateA: 0x7fe0ff, plateB: 0xffffff } } }, rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
 };
@@ -37,7 +38,7 @@ export function createRace(ctx, stageId) {
 
   /* ---------- cars ---------- */
   const cars = [];
-  function makeRunner(R) { const d = R.k === 'rex' ? makeRex(R.o) : makeStego(R.o); const g = new THREE.Group(), b = new THREE.Group(); g.add(b); b.add(d.g); return { g, b, wheels: [], flames: [], kid: null, anim: d.update, dino: d }; }
+  function makeRunner(R) { if (R.k === 'gp') return makeGP(R.team); const d = R.k === 'rex' ? makeRex(R.o) : makeStego(R.o); const g = new THREE.Group(), b = new THREE.Group(); g.add(b); b.add(d.g); return { g, b, wheels: [], flames: [], kid: null, anim: d.update, dino: d }; }
   function addCar(type, name, ai, skill, slot) {
     const RUN = ai && SD.runners && SD.runners[type];
     const mesh = RUN ? makeRunner(RUN) : T.makeCar(type, !ai); const sc = RUN ? RUN.sc || 1.25 : type === SD.boss ? 1.8 : CAR_SCALE; mesh.g.scale.setScalar(sc); root.add(mesh.g);
@@ -47,7 +48,7 @@ export function createRace(ctx, stageId) {
     cars.push(c); return c;
   }
   const player = addCar(Save.data.car || 'zoomy', 'Kaustubh', false, 1, 4);
-  RIVALS.forEach((r, i) => addCar(r[0], r[1], true, r[2], [0, 1, 2, 3][i]));
+  RIVALS.forEach((r, i) => { const c = addCar(r[0], r[1], true, r[2], [0, 1, 2, 3][i]); c.style = r[3] || ''; });
   const pv = Save.data.car === 'hoppy' ? 1 : 1; const VMAX = 10.5, VBOOST = 19, ACC = 2.6;
 
   let objsApi = null; /* created after HUD */
@@ -57,8 +58,14 @@ export function createRace(ctx, stageId) {
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
-  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff' };
+  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅', gp0: '🏎️', gp1: '🏎️', gp2: '🏎️', gp3: '🏎️' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff', gp0: '#d81e1e', gp1: '#ffd400', gp2: '#1e9fe6', gp3: '#ff7a12' };
   const nm = c => c.ai ? c.name : 'Kaustubh';
+  const radioEl = document.createElement('div'); radioEl.style.cssText = 'position:absolute;left:18px;top:92px;max-width:340px;font:800 17px/1.2 system-ui,sans-serif;color:#1d1d3a;background:#fff;padding:8px 14px;border-radius:16px 16px 16px 4px;border:3px solid #1d1d3a;box-shadow:0 3px 0 rgba(0,0,0,.25);opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:6'; hud.appendChild(radioEl);
+  let radioCd = 3, radioT = 0;
+  const LINES = { defender: ['Not on my watch!', 'This lane is mine.', 'Nice try, Kaustubh!'], aggressive: ['Out of my way, little car!', 'Eat my exhaust!', 'Move over!'], smooth: ['Nice and clean.', 'Smooth is fast.', 'Easy does it.'], rookie: ['Whoa, those loops are huge!', 'Is this thing on?!', 'I think I am lost…'] };
+  const OOPS = { defender: 'Unlucky. Tighten up!', aggressive: 'Ha! Too slow for the loop!', smooth: 'Carry more speed next time.', rookie: 'Ooh, ouch! That looked scary!' };
+  function radio(c, txt, force) { if (!c || !c.ai || (radioCd > 0 && !force)) return; radioCd = 7; radioT = 2.6; radioEl.innerHTML = '<span style="color:#e63946">' + (c.name) + ':</span> ' + txt; radioEl.style.opacity = 1; radioEl.style.transform = 'none'; }
+  const sayStyle = (c, kind) => radio(c, kind === 'oops' ? OOPS[c.style] || 'Ouch!' : (LINES[c.style] || ['Go go go!'])[(Math.random() * 3) | 0]);
   const board = document.createElement('div'); board.className = 'sb'; hud.appendChild(board);
   const rows = new Map(); cars.forEach(c => { const r = document.createElement('div'); r.className = 'sr' + (c.ai ? '' : ' me'); r.style.setProperty('--c', COL[c.type] || '#999'); r.innerHTML = `<i class="av">${AV[c.type] || '🙂'}</i><span>${nm(c)}</span><b>1</b>`; board.appendChild(r); rows.set(c, { el: r, n: r.querySelector('b'), last: 0 }); });
   const q = s => hud.querySelector(s), lapEl = q('.lap'), tmEl = q('.tm'), posEl = q('.rp b'), bar = q('.rb i'), cdEl = q('.cd'), mm = q('.mm').getContext('2d');
@@ -97,7 +104,7 @@ export function createRace(ctx, stageId) {
       if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0;
       vX.set(-p.lx, -p.ly, -p.lz); vY.set(p.ux, p.uy, p.uz); vZ.set(p.fx, p.fy, p.fz); mBas.makeBasis(vX, vY, vZ); qBas.setFromRotationMatrix(mBas); qYaw.setFromAxisAngle(Y_UP, -c.phi + c.spinA); qBas.multiply(qYaw); c.mesh.g.quaternion.copy(qBas);
       const pit = -(c.air ? c.vy * 0.015 : 0) - (!c.air && c.yOff > 0.05 ? Math.atan(RAMP_H / RAMP_L) : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
-      if (c.mesh.anim) c.mesh.anim(performance.now() / 1000, Math.max(0, c.v), { stun: c.stun > 0 }); T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
+      if (c.mesh.anim) c.mesh.anim(performance.now() / 1000, Math.max(0, c.v), { stun: c.stun > 0, steer: clamp(c.vLat / 10.5, -1, 1) * 0.45 }); T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
       if (dt > 0 && c.boostT > 0 && (!c.ai || Math.random() < 0.4)) fx.emit(px - p.fx * 2.2, py - p.fy * 2.2 + p.uy * 0.8, pz - p.fz * 2.2, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28, 0.4, 0);
       c.u = p.u; c.px = px; c.py = py; c.pz = pz; c.tx = p.tx; c.tz = p.tz; c.slope = p.slope; c.lp = p.lp; (c.F || (c.F = new THREE.Vector3())).set(p.fx, p.fy, p.fz); (c.U || (c.U = new THREE.Vector3())).set(p.ux, p.uy, p.uz); return;
     }
@@ -106,7 +113,7 @@ export function createRace(ctx, stageId) {
     c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
     if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
     const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0) - (!c.air && c.yOff > 0.05 ? Math.atan(RAMP_H / RAMP_L) : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
-    if (c.mesh.anim) c.mesh.anim(performance.now() / 1000, Math.max(0, c.v), { stun: c.stun > 0 }); T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
+    if (c.mesh.anim) c.mesh.anim(performance.now() / 1000, Math.max(0, c.v), { stun: c.stun > 0, steer: clamp(c.vLat / 10.5, -1, 1) * 0.45 }); T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
     if (dt > 0) { fxT += 0; if (c.boostT > 0 && (!c.ai || Math.random() < 0.4)) { const fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw); fx.emit(c.px - fx0 * 2.2 * c.sc / 1.5, c.py + 0.8, c.pz - fz0 * 2.2 * c.sc / 1.5, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28 * c.sc / 1.5, 0.4, 0); }
       else if (c.v > 7 && !c.air && Math.random() < 0.3) fx.emit(c.px - Math.sin(c.yaw) * 1.8, c.py + 0.15, c.pz - Math.cos(c.yaw) * 1.8, [0xf6efe0, 0xe8dcc8], 1, 1.2, 0.6, 0.18, 0.4, -1); }
     c.u = p.u; c.px = p.x + p.lx * l; c.pz = p.z + p.lz * l; c.py = gy; c.tx = p.tx; c.tz = p.tz; c.slope = p.slope;
@@ -150,7 +157,7 @@ export function createRace(ctx, stageId) {
     if (wantBrake) a = c.v > 0.5 ? -16 : -3;
     c.v += a * dt + (-c.slope * 6 * dt); if (c.v < -3) c.v = -3;
     if (inLoop && P0.lp > 0.22 && P0.lp < 0.85 && c.v < VLOOP && c.boostT <= 0.05 && !c.peel) {   // too slow to stay on the inside of the loop: peel off and fall
-      c.peel = { x: c.px, y: c.py, z: c.pz, vx: P0.fx * c.v * 0.6, vy: P0.fy * c.v * 0.6 - 1, vz: P0.fz * c.v * 0.6, t: 0 }; c.stun = 0; if (!c.ai) { Audio.tone(300, 0.4, 'sawtooth', 0.3, -200); shakeT = 0.2; } return; }
+      (c.ai ? radio(c, ['Whoaaa!', 'Too slow!! Aaah!', 'Not the loop!'][(Math.random() * 3) | 0], true) : sayStyle(cars.find(q => q.ai && q.style === 'aggressive') || cars[1], 'oops')); c.peel = { x: c.px, y: c.py, z: c.pz, vx: P0.fx * c.v * 0.6, vy: P0.fy * c.v * 0.6 - 1, vz: P0.fz * c.v * 0.6, t: 0 }; c.stun = 0; if (!c.ai) { Audio.tone(300, 0.4, 'sawtooth', 0.3, -200); shakeT = 0.2; } return; }
     // steering
     const latSp = 10.5 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1);
     if (Math.abs(c.lat) >= LMX - 0.02 && steer * c.lat < 0) c.vLat = steer * latSp * 0.8;   // pushing away from the rail leaves it at once
@@ -196,7 +203,11 @@ export function createRace(ctx, stageId) {
     if (near && !c.gapMiss) tgt = (near.l0 + near.l1) / 2 + Math.sin(c.skill * 40) * 2.5;
     for (const o of cars) if (o !== c && o.s > c.s - 3.5 && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
     if (near && !c.gapMiss) tgt = clamp(tgt, near.l0 + 1.3, near.l1 - 1.3);
-    if (FRAMED) { c.loopZone = false; for (const q of SPANS) if (dA > q.a - 26 && dA < q.b + 4) { c.loopZone = true; if (c.loopSeen !== q) { c.loopSeen = q; c.loopMiss = Math.random() < diff.miss * 1.4; } tgt = clamp(tgt, -3, 3); } }
+    if (FRAMED) { c.loopZone = false; for (const q of SPANS) if (dA > q.a - 26 && dA < q.b + 4) { c.loopZone = true; if (c.loopSeen !== q) { c.loopSeen = q; c.loopMiss = Math.random() < diff.miss * (c.style === 'rookie' ? 3.2 : c.style === 'smooth' ? 0.5 : 1.4); } tgt = clamp(tgt, -3, 3); } }
+    { const dP = player.s - c.s, near2 = Math.abs(dP) < 14 && !c.loopZone;
+      if (c.style === 'aggressive' && near2 && Math.abs(player.lat - c.lat) < 7) tgt = player.lat;                // shoulder-barges the player
+      else if (c.style === 'defender' && dP < 0 && dP > -14 && !c.loopZone) tgt = player.lat;                    // covers the lane when you are right behind
+      else if (c.style === 'smooth' && !near) tgt = tgt * 0.55; }
     const LMa = c.lmx || LAT_MAX; const steer = clamp((clamp(tgt, -LMa, LMa) - c.lat) * 1.6, -1, 1);
     const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
     c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = (c.hold > 0 || (near && !c.gapMiss && near.A - dA < 22 && c.boost > 0.15)) && c.boost > 0.05;
@@ -267,7 +278,7 @@ export function createRace(ctx, stageId) {
     saved.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
     popTxt.textContent = 'POW! BONK! BOING! SLIP! WHOOSH!'; popTxt.style.opacity = '0.01'; setTimeout(() => { popTxt.style.opacity = ''; popTxt.textContent = ''; }, 400);
   }
-  let simT = 0;
+  let simT = 0, finalSaid = false;
   /* ---------- main update ---------- */
   cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();
   function hudUpdate() {
@@ -284,14 +295,14 @@ export function createRace(ctx, stageId) {
       clock += dt;
       if (state === 'countdown') {
         const n = Math.ceil(-clock); if (n !== lastCount) { lastCount = n; if (n > 0 && n <= 3) { cdEl.textContent = n; cdEl.className = 'cd show'; Audio.tone(440, 0.18, 'square', 0.35); } }
-        if (clock >= 0) { state = 'race'; cdEl.textContent = 'GO!'; cdEl.className = 'cd show go'; Audio.tone(880, 0.4, 'square', 0.4); setTimeout(() => cdEl.className = 'cd', 900); }
+        if (clock >= 0) { state = 'race'; if (SD.laps === 3) sayStyle(cars.find(q => q.style === 'aggressive'), 'line'); cdEl.textContent = 'GO!'; cdEl.className = 'cd show go'; Audio.tone(880, 0.4, 'square', 0.4); setTimeout(() => cdEl.className = 'cd', 900); }
         for (const c of cars) c.rubber = 1;
       } else if (state === 'race' || state === 'done') {
         const racing = state === 'race';
         if (racing) {
           step(player, Input.ax, Input.pressed.jump || Input.held.jump, Input.held.boost, Input.held.brake, dt);
           for (const c of cars) if (c.ai) ai(c, dt);
-          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true); if (stage.update) stage.update(simT, player); if (stage.roars) roarCheck();
+          collide(); simT += dt; radioCd -= dt; if (radioT > 0) { radioT -= dt; if (radioT <= 0) { radioEl.style.opacity = 0; radioEl.style.transform = 'translateY(-6px)'; } } if (player.lap === LAPS && !finalSaid) { finalSaid = true; sayStyle(cars.find(q => q.ai && q.rank === 1) || cars[1]); } if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true); if (stage.update) stage.update(simT, player); if (stage.roars) roarCheck();
         } else for (const c of cars) if (c.fin && c.ai) { c.v *= 0.98; c.s += c.v * dt; }
         for (const c of cars) {
           const lapNow = Math.floor(c.s / LAPLEN) + 1;
