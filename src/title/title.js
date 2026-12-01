@@ -4,7 +4,8 @@ import { Save } from '../core/save.js';
 import { W, H } from '../core/scale.js';
 import * as T from '../voxel/toolkit.js';
 const THREE = window.THREE;
-export const BUILD = 'M0 · ' + new Date().toISOString().slice(0, 10);
+import { VERSION, BUILD_DATE, BUILD_NOTE } from '../version.js';
+export const BUILD = VERSION + ' · ' + BUILD_DATE + ' · ' + BUILD_NOTE;
 
 function logoHTML() {
   const cols = ['#ff5d73', '#ff9a3c', '#f6c21c', '#4fc36b', '#2aa8d0', '#7b4fd0'];
