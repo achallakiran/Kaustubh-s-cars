@@ -37,7 +37,7 @@ body.portrait #rotate{display:grid}
 .btn:nth-child(2){animation-delay:.08s}.btn:nth-child(3){animation-delay:.16s}.btn:nth-child(4){animation-delay:.24s}
 @keyframes pop{from{transform:translateX(120px) scale(.8);opacity:0}}
 .studio{position:absolute;left:44px;bottom:26px;font:800 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#fff;text-shadow:0 2px 0 #7b4fd0}
-.build{position:absolute;right:20px;bottom:14px;font:700 13px/1 ui-monospace,Menlo,monospace;color:#ffffffcc}
+.build{position:absolute;right:16px;bottom:12px;padding:6px 12px;border-radius:999px;background:#2b1a5acc;font:800 14px/1 ui-monospace,Menlo,monospace;color:#fff;letter-spacing:.3px}
 .toast{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:#2a1a4a;color:#fff;padding:14px 26px;border-radius:18px;font-size:20px;font-weight:800;box-shadow:0 8px 0 rgba(0,0,0,.25);animation:pop2 .3s}
 @keyframes pop2{from{transform:translateX(-50%) translateY(30px);opacity:0}}
 .panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:26px 30px;border-radius:28px;background:#fff7e6;box-shadow:0 12px 0 rgba(0,0,0,.25);color:#3a1f66;animation:pop2 .25s}
