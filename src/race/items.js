@@ -10,7 +10,7 @@ export const ITEMS = {
   shoe: ['👟', 'Rocket Sneakers', 'Huge speed burst'], banana: ['🍌', 'Banana Peel', 'Drops behind you'], ball: ['🏐', 'Bouncy Ball', 'Bounces and bonks'],
   bubble: ['🛡️', 'Bubble Shield', 'Blocks and reflects'], glove: ['🥊', 'Spring Glove', 'Punches the car ahead'],
 };
-const BALL_U = [0.06, 0.15, 0.34, 0.585, 0.73], POP_U = [0.105, 0.39, 0.555, 0.74], DUCK_U = [0.03, 0.30, 0.60], DRUM_U = [0.12, 0.62], BOX_U = [0.07, 0.36, 0.58, 0.86];
+const BALL_U = [0.06, 0.15, 0.34, 0.585, 0.73], POP_U = [0.105, 0.39, 0.555, 0.82], DUCK_U = [0.03, 0.30, 0.60], DRUM_U = [0.12, 0.62], BOX_U = [0.07, 0.36, 0.58, 0.86];
 const wrap = d => ((d % LAPLEN) + LAPLEN + LAPLEN / 2) % LAPLEN - LAPLEN / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = w => { let t = 0; for (const k in w) t += w[k]; let r = Math.random() * t; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'shoe'; };
@@ -64,15 +64,18 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   /* ---- spring clowns: jack-in-the-box, warning shake, high boing, landing marker ---- */
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
   const ringGeo = new THREE.RingGeometry(1.6, 2.3, 24).rotateX(-Math.PI / 2);
+  const SPR_N = 8, SPR_Y0 = 1.6, SPR_STEP = 0.4, TORSO_Y = 6 * 0.12 * 1.6;   // torso of the clown model starts 6 voxels up at scale 1.6
   const pops = POP_U.map((u, i) => {
-    const g = new THREE.Group(), spring = new THREE.Group(), box = new THREE.Group(); g.add(box, spring);
-    WB(box, -1.7, 0, -1.7, 3.4, 1.6, 3.4, 0x4da6ff); WB(box, -1.8, 1.5, -1.8, 3.6, 0.3, 3.6, 0xffd23f);
-    for (const [px, pz] of [[-1.2, 1.74], [0, 1.74], [1.2, 1.74]]) SPH(box, px, 0.8, pz, 0.3, 0xffffff, {}, 8, 6);
-    for (let k = 0; k < 7; k++) { const r = CYL(spring, 0, 1.8 + k * 0.38, 0, 1.0, 1.0, 0.26, k % 2 ? 0xff4d6d : 0xcfd8dc, 12); }
+    const g = new THREE.Group(), box = new THREE.Group(); g.add(box);
+    WB(box, 0, 0, 0, 3.6, 1.6, 3.6, 0x4da6ff); WB(box, 0, 1.5, 0, 3.9, 0.25, 3.9, 0xffd23f);
+    for (const [px, pz] of [[-1.2, 1.84], [0, 1.84], [1.2, 1.84]]) SPH(box, px, 0.8, pz, 0.3, 0xffffff, {}, 8, 6);
+    for (const [px, pz] of [[-1.2, -1.84], [0, -1.84], [1.2, -1.84]]) SPH(box, px, 0.8, pz, 0.3, 0xffffff, {}, 8, 6);
+    const rings = []; for (let k = 0; k < SPR_N; k++) { const r = CYL(g, 0, 0, 0, 1.0, 1.0, 0.26, k % 2 ? 0xff4d6d : 0xe8edf0, 14); rings.push(r); }
+    const plate = CYL(g, 0, 0, 0, 1.55, 1.55, 0.3, 0xe63946, 16), frill = CYL(g, 0, 0, 0, 1.9, 1.2, 0.5, 0xffd23f, 16);   // plate and ruffle hide the join with the torso
     const cl = makeClown(); cl.scale.setScalar(1.6); cl.userData.legs.visible = false; g.add(cl);
-    const bang = T.label('!', '#ff3b3b', 1.1); bang.position.y = 9.2; bang.visible = false; g.add(bang);
+    const bang = T.label('!', '#ff3b3b', 1.1); bang.position.y = 10; bang.visible = false; g.add(bang);
     const ring = new THREE.Mesh(ringGeo, ringMat); ring.renderOrder = 2; objs.add(ring); objs.add(g); noShadow(g);
-    return { g, spring, cl, bang, ring, d: u * LAPLEN, per: 3.4, off: i * 0.9, lat: 0, h: 0 };
+    return { g, rings, plate, frill, cl, bang, ring, d: u * LAPLEN, per: 3.4, off: i * 0.9, lat: 0, h: 0 };
   });
 
   /* ---- waddling duck family: mum and three ducklings march across the road ---- */
@@ -136,14 +139,14 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
       if (ph < 0.45) { q.lat = from; q.h = 0; if (ph < 0.2) { sq = 1; wave = 0.4 * Math.sin(t * 5); } else { const k = (ph - 0.2) / 0.25; sq = 1 - 0.42 * Math.sin(k * Math.PI * 0.5) - 0.04 * Math.sin(t * 40); wave = 0.9 * Math.sin(t * 22); } }
       else if (ph < 0.8) { const k = (ph - 0.45) / 0.35; q.lat = from + (to - from) * k; q.h = Math.sin(k * Math.PI) * 9; sq = 1.4; wave = 2.2 + Math.sin(t * 18) * 0.5; }
       else { q.lat = to; q.h = 0; const k = (ph - 0.8) / 0.2; sq = 1 - 0.34 * (1 - k) * Math.abs(Math.cos(k * 9)); wave = 0.5 * Math.sin(t * 9); }
-      const a = at(q.d - startDist, q.lat); q.g.position.set(a.x, a.y + q.h, a.z); q.g.rotation.y = Math.atan2(-a.p.tx, -a.p.tz); q.spring.scale.y = sq; q.cl.position.y = 1.8 + 2.65 * sq;
+      const a = at(q.d - startDist, q.lat); q.g.position.set(a.x, a.y + q.h, a.z); q.g.rotation.y = Math.atan2(-a.p.tx, -a.p.tz); const sy = SPR_STEP * sq; q.rings.forEach((r, k) => { r.position.y = SPR_Y0 + k * sy; r.rotation.y = k * 0.5; }); const top = SPR_Y0 + SPR_N * sy; q.plate.position.y = top; q.frill.position.y = top + 0.3; q.cl.position.y = top + 0.75 - TORSO_Y;
       const arms = q.cl.userData.arms; if (arms) { arms[0].rotation.z = -0.9 - wave; arms[1].rotation.z = 0.9 + wave; } if (q.cl.userData.head) q.cl.userData.head.rotation.z = 0.12 * Math.sin(t * 6 + q.off);
       q.bang.visible = ph > 0.12 && ph < 0.45 && Math.floor(t * 8) % 2 === 0;
       const ta = at(q.d - startDist, to), mk = ph < 0.8 ? 1 : 0; q.ring.visible = mk === 1 || ph < 0.9; q.ring.position.set(ta.x, ta.y + 0.1, ta.z); q.ring.scale.setScalar(ph > 0.45 && ph < 0.8 ? 0.6 + (ph - 0.45) / 0.35 * 0.5 : 1);
       q.ring.rotation.y = Math.atan2(ta.p.tx, ta.p.tz); }
     for (const q of ducks) { const ph = ((t + q.off) % q.per) / q.per, n = Math.floor((t + q.off) / q.per), L = latMax * 0.9, from = n % 2 ? L : -L, to = -from; q.dir = Math.sign(to - from); q.lat = from + (to - from) * Math.min(1, ph / 0.8); const walking = ph < 0.8; const base = at(q.d - startDist, 0);
-      q.g.position.set(base.x, base.y, base.z); q.g.rotation.y = Math.atan2(base.p.tx, base.p.tz); q.g.visible = true;   // children are placed in track-local lateral coords
-      q.row.forEach((r, k) => { const lat = q.lat - q.dir * (k ? 2.6 + k * 1.8 : 0), a = at(q.d - startDist, lat); r.d.position.set(a.x - base.x, a.y - base.y + (walking ? Math.abs(Math.sin(t * 9 + k)) * 0.35 : 0), a.z - base.z); r.d.rotation.y = Math.atan2(q.dir * a.p.lx, q.dir * a.p.lz) - q.g.rotation.y; r.d.rotation.z = walking ? Math.sin(t * 9 + k) * 0.18 : 0; r.lat = lat; }); q.walk = walking; }
+      q.g.position.set(base.x, base.y, base.z); q.g.rotation.y = 0; q.g.visible = true;   // children are placed in world offsets from the group
+      q.row.forEach((r, k) => { const lat = q.lat - q.dir * (k ? 2.6 + k * 1.8 : 0), a = at(q.d - startDist, lat); r.d.position.set(a.x - base.x, a.y - base.y + (walking ? Math.abs(Math.sin(t * 9 + k)) * 0.35 : 0), a.z - base.z); r.d.rotation.y = Math.atan2(q.dir * a.p.lx, q.dir * a.p.lz); r.d.rotation.z = walking ? Math.sin(t * 9 + k) * 0.18 : 0; r.lat = lat; }); q.walk = walking; }
     for (const q of drums) { const tt = (t * q.sp + q.ph) % q.span, n = Math.floor((t * q.sp + q.ph) / q.span); q.d = q.d0 + q.span - tt; q.lat = Math.sin(n * 2.3 + q.ph) * latMax * 0.65; const a = at(q.d - startDist, q.lat); q.g.position.set(a.x, a.y + 2.3, a.z); q.g.rotation.y = Math.atan2(a.p.lx, a.p.lz); q.roll.rotation.x += q.sp / 2.3 * dt * -1; q.blob.position.set(a.x, a.y + 0.06, a.z); q.blob.rotation.y = q.g.rotation.y; }
     for (const b of boxes) { if (b.t > 0) { b.t -= dt; b.g.visible = b.t <= 0; b.blob.visible = b.g.visible; } const a = at(b.d - startDist, b.lat); const bob = Math.sin(t * 3 + b.lat) * 0.2; b.g.position.set(a.x, a.y + 1.6 + bob, a.z); b.cube.rotation.y = t * 1.8; b.cube.rotation.x = Math.sin(t * 1.3 + b.lat) * 0.25; b.blob.position.set(a.x, a.y + 0.06, a.z); b.blob.scale.setScalar(1.1 - bob * 0.3); }
     for (const c of cars) {

@@ -44,6 +44,10 @@ export function createRace(ctx, stageId) {
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
+  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400' };
+  const nm = c => c.ai ? c.name : 'Kaustubh';
+  const board = document.createElement('div'); board.className = 'sb'; hud.appendChild(board);
+  const rows = new Map(); cars.forEach(c => { const r = document.createElement('div'); r.className = 'sr' + (c.ai ? '' : ' me'); r.style.setProperty('--c', COL[c.type] || '#999'); r.innerHTML = `<i class="av">${AV[c.type] || '🙂'}</i><span>${nm(c)}</span><b>1</b>`; board.appendChild(r); rows.set(c, { el: r, n: r.querySelector('b'), last: 0 }); });
   const q = s => hud.querySelector(s), lapEl = q('.lap'), tmEl = q('.tm'), posEl = q('.rp b'), bar = q('.rb i'), cdEl = q('.cd'), mm = q('.mm').getContext('2d');
   const pads = document.createElement('div'); pads.className = 'pads'; pads.style.setProperty('--cs', [0.85, 1, 1.2][Save.settings.controls]);
   pads.innerHTML = '<button class="pad use">ITEM</button><button class="pad jump">JUMP</button><button class="pad boost">BOOST</button><button class="pad brake">BRAKE</button>'; ui.appendChild(pads);
@@ -155,9 +159,12 @@ export function createRace(ctx, stageId) {
     const newBest = !prev || player.ft < prev; if (newBest) sd.bestTime = +player.ft.toFixed(2); sd.bestLap = Math.min(sd.bestLap || 1e9, +player.bestLap.toFixed(2));
     const medal = me === 1 ? 3 : me === 2 ? 2 : me === 3 ? 1 : 0; sd.medal = Math.max(sd.medal || 0, medal); Save.save();
     if (me <= 3) Audio.jingle();
-    const rows = order.map(c => `<li class="${c === player ? 'me' : ''}"><b>${c.rank}</b><span>${c.name}</span><em>${c.fin ? fmt(c.ft) : '--'}</em></li>`).join('');
-    const p = showPanel(`<h2>${me === 1 ? 'You won!' : 'You finished ' + ord(me) + '!'}</h2><ol class="res">${rows}</ol><div class="rs">${newBest ? 'New best time! ' : ''}Best lap ${fmt(player.bestLap)}</div>
+    const slot = (c, cls, crown) => c ? `<div class="pc ${cls}${c === player ? ' me' : ''}">${crown ? '<u class="crown">👑</u>' : ''}<i class="av" style="--c:${COL[c.type] || '#999'}">${AV[c.type] || '🙂'}</i><span>${nm(c)}</span><div class="blk"><b>${c.rank}</b><em>${c.fin ? fmt(c.ft) : '--'}</em></div></div>` : '<div class="pc"></div>';
+    const rest = order.slice(3).map(c => `<li class="${c === player ? 'me' : ''}"><i class="av" style="--c:${COL[c.type] || '#999'}">${AV[c.type] || '🙂'}</i><b>${c.rank}</b><span>${nm(c)}</span><em>${c.fin ? fmt(c.ft) : '--'}</em></li>`).join('');
+    const p = showPanel(`<h2>${me === 1 ? '🏆 You won!' : 'You finished ' + ord(me) + '!'}</h2><div class="pod">${slot(order[1], 'p2')}${slot(order[0], 'p1', true)}${slot(order[2], 'p3')}</div><ol class="res2">${rest}</ol><div class="rs">${newBest ? '⭐ New best time! ' : ''}Best lap ${fmt(player.bestLap)}</div>
       <button class="opt" data-k="again">Race again</button><button class="opt close" data-k="home">Back home</button>`);
+    p.classList.add('wide');
+    if (me <= 3) for (let i = 0; i < 36; i++) { const f = document.createElement('i'); f.className = 'cf'; f.style.cssText = `left:${Math.random() * 100}%;background:${['#ff4d6d', '#ffd23f', '#4da6ff', '#7fd36b', '#b388ff'][i % 5]};animation-delay:${Math.random() * 1.2}s;animation-duration:${1.8 + Math.random() * 1.6}s`; p.appendChild(f); }
     p.onclick = e => { const k = e.target.closest('.opt')?.dataset.k; if (!k) return; Audio.click(); if (k === 'again') go('stage:' + stageId); else go('house'); };
   }
 
@@ -187,7 +194,7 @@ export function createRace(ctx, stageId) {
   cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();
   function hudUpdate() {
     const t = Math.max(0, clock); tmEl.textContent = fmt(t); lapEl.textContent = 'LAP ' + Math.min(LAPS, player.lap) + '/' + LAPS;
-    const r = ranks().indexOf(player) + 1; posEl.textContent = ord(r); bar.style.width = (player.boost * 100) + '%'; bar.parentElement.classList.toggle('on', player.boostT > 0);
+    const ord_ = ranks(), r = ord_.indexOf(player) + 1; posEl.textContent = ord(r); ord_.forEach((c, i) => { const w = rows.get(c); if (w.last !== i + 1) { w.last = i + 1; w.n.textContent = i + 1; w.el.style.transform = `translateY(${i * 50}px)` + (c === player ? ' scale(1.07)' : ''); } }); bar.style.width = (player.boost * 100) + '%'; bar.parentElement.classList.toggle('on', player.boostT > 0);
     itm.textContent = player.item ? ITEMS[player.item][0] : ''; itm.classList.toggle('has', !!player.item); itmName.textContent = player.item ? ITEMS[player.item][1] + ' - ' + ITEMS[player.item][2] : '';
     if (popTO > 0) { popTO -= 1 / 60; if (popTO <= 0) popTxt.className = 'pop'; }
     mm.clearRect(0, 0, 170, 110); mm.drawImage(mmTrack, 0, 0);

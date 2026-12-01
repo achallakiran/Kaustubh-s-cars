@@ -61,7 +61,7 @@ export function buildToyStage(scene) {
       if (clear(px, pz) && b.y > BRIDGE_H - 0.6) { const n = Math.round(BRIDGE_H / 1.3); for (let k = 0; k < n; k++) T.abc(g, px - 0.65, k * 1.3, pz - 0.65, 1.3, [0xff4d6d, 0xffd23f, 0x4da6ff, 0x7fd36b, 0xb388ff][(k + sx + sa + 4) % 5], 'ABCDEFGH'[(k + off) % 8], 0.3 * k); break; } } }
   // boost pads (visual); logic uses BOOST_PADS
   for (const u of BOOST_PADS) { const p = TP(u), grp = new THREE.Group(); placeAt(grp, p, 0, 0.08); g.add(grp); WB(grp, 0, 0, 0, TW * 0.8, 0.06, 4.6, 0xffe14d, { emissive: 0x665200 });
-    for (let k = 0; k < 3; k++) for (const lat of [-10.5, -7, -3.5, 0, 3.5, 7, 10.5]) for (const s of [-1, 1]) { const c = WB(grp, lat + s * 0.45, 0.06, -1.0 + k * 1.0, 1.2, 0.07, 0.24, 0xff7a00); c.rotation.y = s * -0.8; } }
+    for (let k = 0; k < 3; k++) for (const lat of [-10.5, -7, -3.5, 0, 3.5, 7, 10.5]) for (const s of [-1, 1]) { const c = WB(grp, lat + s * 0.45, 0.06, -1.0 + k * 1.0, 1.2, 0.07, 0.24, 0xff7a00); c.rotation.y = s * 0.8; } }
   // kicker ramp lip before the gap
   { const p = TP(GAP[0] - 0.004), grp = new THREE.Group(); placeAt(grp, p, 0, 0); g.add(grp); WB(grp, 0, 0, 0, TW - 0.2, 0.5, 1.6, 0xffd23f); }
   // start gantry (tall: clears the chase camera)
