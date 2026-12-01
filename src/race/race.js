@@ -56,6 +56,7 @@ export function createRace(ctx, stageId) {
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; TABLE.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
   const mmS = Math.min(150 / (bx1 - bx0), 90 / (bz1 - bz0)), mmX = x => 10 + (x - bx0) * mmS, mmY = z => 10 + (z - bz0) * mmS;
   const mmTrack = document.createElement('canvas'); mmTrack.width = 170; mmTrack.height = 110; { const x = mmTrack.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); TABLE.forEach((p, i) => i ? x.lineTo(mmX(p.x), mmY(p.z)) : x.moveTo(mmX(p.x), mmY(p.z))); x.closePath(); x.stroke(); }
+  const vig = document.createElement('div'); vig.className = 'vig'; hud.prepend(vig);
   const itm = document.createElement('div'); itm.className = 'itm'; hud.appendChild(itm);
   const itmName = document.createElement('div'); itmName.className = 'itmn'; hud.appendChild(itmName);
   const popTxt = document.createElement('div'); popTxt.className = 'pop'; hud.appendChild(popTxt);
