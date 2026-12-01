@@ -13,24 +13,29 @@ function toyBase(t) {
   let dx = AX * c2 / d2 - AX * c1 / d1, dz = AZ * s2 * c2 / d2 - AZ * s1 * c1 / d1; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const w = AMP * Math.sin(KW * t); return [x + dz * w, z - dx * w];
 }
-// Dino Mat: a fat prehistoric loop around the volcano (no crossings)
-function dinoBase(t) { const R = 86 * (1 + 0.17 * Math.cos(2 * t + 0.5) + 0.08 * Math.sin(3 * t + 1.0)); return [1.3 * R * Math.cos(t), 0.98 * R * Math.sin(t)]; }
+// Dino Island: a loop hugging the volcano (volcano sits at the origin, sea to the east (+x), forest to the west)
+function dinoBase(t) { const R = 84 + 14 * Math.cos(2 * t + 0.5) + 9 * Math.sin(3 * t + 1.0); return [1.22 * R * Math.cos(t), 0.95 * R * Math.sin(t)]; }
+const DGAP = [0.20, 0.47, 0.74];
+const dBump = (u, c) => { const d = wrapd(u, c) / 0.0095; return Math.exp(-d * d); };
+const dElev = u => { let h = 3.6 + 1.5 * Math.sin(6.2832 * 3 * u + 0.7) + 1.0 * Math.sin(6.2832 * 5 * u + 2.0); for (const c of [0.07, 0.35, 0.60, 0.86]) h += 1.9 * dBump(u, c);
+  let F = plat(u, 0.965, 0.02, 0.06); for (const c of DGAP) F = Math.max(F, plat(u, c, 0.02, 0.055)); return 3.6 + (h - 3.6) * (1 - F); };
 const CFG = {
   toy: {
-    base: toyBase, bridge: 9, start: 0.945, pads: [0.975, 0.125, 0.31, 0.425, 0.625, 0.84], gap: [0.436, 0.4445],
+    base: toyBase, bridge: 9, start: 0.945, pads: [0.975, 0.125, 0.31, 0.425, 0.625, 0.84], gaps: [{ a: 0.436, b: 0.4445, l0: null, l1: null }],
     zones: [{ a: 0.47, b: 0.50, k: 'cushion', c: 0xff8fb8 }, { a: 0.64, b: 0.69, k: 'shag', c: 0x59c46a }, { a: 0.775, b: 0.815, k: 'goo', c: 0xa66cff }],
     haz: { ball: [0.06, 0.15, 0.34, 0.585, 0.73], pop: [0.105, 0.39, 0.555, 0.82], duck: [0.03, 0.30, 0.60], drum: [0.12, 0.62], box: [0.07, 0.36, 0.58, 0.86], baby: false, boulder: false },
     elev: u => BRIDGE_H() * plat(u, UC1, 0.04, 0.125) + 0.9 * plat(u, 0.52, 0, 0.03) + 0.6 * plat(u, 0.90, 0, 0.025),
   },
   dino: {
-    base: dinoBase, bridge: 0, start: 0.965, pads: [0.99, 0.10, 0.24, 0.43, 0.60, 0.84], gap: [2, 3],
-    zones: [{ a: 0.30, b: 0.355, k: 'shag', c: 0xe9c777 }, { a: 0.70, b: 0.75, k: 'goo', c: 0x4a3a52 }],
-    haz: { ball: [], pop: [], duck: [0.05, 0.47, 0.66], drum: [0.16, 0.56, 0.89], box: [0.08, 0.27, 0.51, 0.79], baby: true, boulder: true },
-    elev: u => 3.2 * plat(u, 0.18, 0.025, 0.08) + 2.0 * plat(u, 0.52, 0.02, 0.06) + 0.7 * plat(u, 0.90, 0, 0.03),
+    base: dinoBase, bridge: 0, start: 0.965, pads: [0.99, 0.12, 0.29, 0.55, 0.66, 0.85],
+    gaps: [{ c: DGAP[0], w: 6.6, l0: 1.0, l1: 12.6 }, { c: DGAP[1], w: 6.6, l0: -12.6, l1: -1.0 }, { c: DGAP[2], w: 6.6, l0: 1.0, l1: 12.6 }],
+    zones: [{ a: 0.31, b: 0.37, k: 'shag', c: 0xe9c777 }, { a: 0.58, b: 0.63, k: 'goo', c: 0x4a3a52 }],
+    haz: { ball: [], pop: [], duck: [0.04, 0.34, 0.66], drum: [0.24, 0.50, 0.77], box: [0.08, 0.27, 0.52, 0.80], baby: true, boulder: true },
+    elev: dElev,
   },
 };
 let cur = CFG.toy; const BRIDGE_H = () => cur.bridge;
-export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
+export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, GAPS = [], START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
 export { bridgeH as BRIDGE_H };
 export function TP(u) {
   u = ((u % 1) + 1) % 1; const f = cur.base, p = f(u * TAU), q = f((u + 0.0004) * TAU), r = f((u - 0.0004) * TAU);
@@ -38,7 +43,7 @@ export function TP(u) {
   return { x: p[0], z: p[1], y: cur.elev(u), tx, tz, lx: -tz, lz: tx, u };
 }
 export const zoneAt = u => ZONES.find(z => u >= z.a && u < z.b);
-export const hasRoad = u => !(u > GAP[0] && u < GAP[1]);
+export const hasRoad = u => { for (const g of GAPS) if (u > g.a && u < g.b) return false; return true; };
 const out = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lx: 1, lz: 0, u: 0, slope: 0 };
 // sample at distance d (wraps). Returns a shared object: copy values if you need to keep them.
 export function sampleAt(d) {
@@ -48,7 +53,7 @@ export function sampleAt(d) {
 }
 /* Select the stage's track. Rebuilds the arc-length table; all exports above are live bindings. */
 export function setTrack(id) {
-  cur = CFG[id] || CFG.toy; bridgeH = cur.bridge; ZONES = cur.zones; GAP = cur.gap; START_U = cur.start; BOOST_PADS = cur.pads; HAZ = cur.haz;
+  cur = CFG[id] || CFG.toy; bridgeH = cur.bridge; ZONES = cur.zones; START_U = cur.start; BOOST_PADS = cur.pads; HAZ = cur.haz;
   if (id !== 'dino') { let best = 1e9; for (let i = 0; i <= 120; i++) for (let j = 0; j <= 120; j++) { const u = 0.17 + i * 0.001, v = 0.67 + j * 0.001, a = cur.base(u * TAU), b = cur.base(v * TAU), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < best) { best = d; UC1 = u; UC2 = v; } } }
   const RAW = 8000, raw = [], cum = [0]; for (let i = 0; i <= RAW; i++) raw.push(TP(i / RAW));
   for (let i = 1; i <= RAW; i++) { const a = raw[i - 1], b = raw[i]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); }
@@ -57,5 +62,7 @@ export function setTrack(id) {
     const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f, l = Math.hypot(tx, tz) || 1;
     T.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, tx: tx / l, tz: tz / l, lx: -tz / l, lz: tx / l, u: d / LAPLEN, d }); }
   TABLE = T; startDist = START_U * LAPLEN;
+  GAPS = cur.gaps.map(g => g.a != null ? { a: g.a, b: g.b, l0: g.l0, l1: g.l1 } : { a: g.c - g.w / 2 / LAPLEN, b: g.c + g.w / 2 / LAPLEN, l0: g.l0, l1: g.l1 });
+  GAP = GAPS.length ? [GAPS[0].a, GAPS[0].b] : [2, 3];
 }
 setTrack('toy');

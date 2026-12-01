@@ -3,7 +3,7 @@ import * as T from '../voxel/toolkit.js';
 import { Input, bindPad } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
-import { sampleAt, LAPLEN, TABLE, TW, GAP, zoneAt, hasRoad, startDist, BOOST_PADS, setTrack } from './track.js';
+import { sampleAt, LAPLEN, TABLE, TW, GAPS, zoneAt, hasRoad, startDist, BOOST_PADS, setTrack } from './track.js';
 import { makeMonkey, makeClown, makeSoldier, makeDuckie, makeDino, seatChar } from '../voxel/characters.js';
 import { createObjects, ITEMS } from './items.js';
 import { buildToyStage } from '../stages/toy.js';
@@ -11,20 +11,22 @@ import { buildDinoStage } from '../stages/dino.js';
 const THREE = window.THREE;
 const LAPS = 4, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE = 1.5;
 const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64] };
-const DIFF = { easy: { pace: 0.9, rubber: 0.10 }, medium: { pace: 0.97, rubber: 0.07 }, high: { pace: 1.03, rubber: 0.05 } };
+const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05 } };
 const STAGEDEF = {
   toy: { build: buildToyStage, boss: 'monkey', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
-  dino: { build: buildDinoStage, boss: 'trex', rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
+  dino: { build: buildDinoStage, fall: -4.2, boss: 'trex', rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
 };
-let GAP_START = 0, GAP_END = 0;
+let FALL = -1.3;
+const RAMP_L = 6, RAMP_H = 1.1, RAMP_VY = 12.5;
+let GP = [];   // gaps in metres: { A, B, l0, l1 }; l0 == null means a full-width kicker (Toy)
 const ord = n => n + (['th', 'st', 'nd', 'rd'][n > 3 ? 0 : n] || 'th');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createRace(ctx, stageId) {
   const { scene, camera, ui, go } = ctx;
-  setTrack(stageId); GAP_START = GAP[0] * LAPLEN; GAP_END = GAP[1] * LAPLEN;
-  const SD = STAGEDEF[stageId] || STAGEDEF.toy, RIVALS = SD.rivals;
+  setTrack(stageId); GP = GAPS.map(g => ({ A: g.a * LAPLEN, B: g.b * LAPLEN, l0: g.l0, l1: g.l1 }));
+  const SD = STAGEDEF[stageId] || STAGEDEF.toy, RIVALS = SD.rivals; FALL = SD.fall || -1.3;
   const stage = SD.build(scene);
   const diff = DIFF[Save.data.difficulty || 'medium'];
   const root = new THREE.Group(); scene.add(root);
@@ -87,7 +89,7 @@ export function createRace(ctx, stageId) {
     const trackYaw = Math.atan2(p.tx, p.tz), phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1;
     c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
     if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
-    const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
+    const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0) - (!c.air && c.yOff > 0.05 ? Math.atan(RAMP_H / RAMP_L) : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
     T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
     if (dt > 0) { fxT += 0; if (c.boostT > 0 && (!c.ai || Math.random() < 0.4)) { const fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw); fx.emit(c.px - fx0 * 2.2 * c.sc / 1.5, c.py + 0.8, c.pz - fz0 * 2.2 * c.sc / 1.5, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28 * c.sc / 1.5, 0.4, 0); }
       else if (c.v > 7 && !c.air && Math.random() < 0.3) fx.emit(c.px - Math.sin(c.yaw) * 1.8, c.py + 0.15, c.pz - Math.cos(c.yaw) * 1.8, [0xf6efe0, 0xe8dcc8], 1, 1.2, 0.6, 0.18, 0.4, -1); }
@@ -119,28 +121,41 @@ export function createRace(ctx, stageId) {
       if (c.railT > 0.5) c.resc = true;
       if (c.resc) { if (Math.abs(steer) > 0.15 || Math.abs(c.lat) < LAT_MAX - 2) { c.resc = false; c.railT = 0; } else c.lat -= Math.sign(c.lat) * 3.5 * dt; }
     }
-    // jumping / air
-    const road = hasRoad(u);
+    // jumping / air; ramps and gaps
+    const road = hasRoad(u); let gOff = 0, kick = false;
+    for (const g of GP) if (dd > g.A - RAMP_L - 0.5 && dd < g.A + 0.2) {
+      if (g.l0 == null) { if (c.v > 8 && dd > g.A - 1.5 && dd < g.A - 0.2) kick = 8.6; }
+      else if (c.lat >= g.l0 && c.lat <= g.l1) { const f = clamp((dd - (g.A - RAMP_L)) / RAMP_L, 0, 1); gOff = RAMP_H * f; if (c.v > 3 && dd > g.A - 0.9 && dd < g.A - 0.1) kick = RAMP_VY; }
+      break;
+    }
     if (!c.air && wantJump && road) { c.vy = 9.5; c.air = true; Audio.tone(520, 0.12, 'sine', 0.3, 300); }
-    if (!c.air && c.v > 8 && dd > GAP_START - 1.5 && dd < GAP_START - 0.2) { c.vy = 8.6; c.air = true; }   // kicker launches fast cars
+    if (!c.air && kick) { c.vy = kick; c.air = true; if (kick > 10) { burst(c, 10); if (!c.ai) Audio.tone(440, 0.25, 'triangle', 0.25, 880); } }
+    // crests: when the ground drops away faster than the car can follow, it takes off (arcade rule)
+    if (!c.air && c.v > 6 && c.prevSlope !== undefined) { const rel = c.v * (c.prevSlope - c.slope); if (rel > 0.3) { c.vy = Math.min(6, rel * 4); c.air = true; } }
+    c.prevSlope = c.slope;
     if (!c.air && !road) { c.air = true; c.vy = 0; }
-    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.yOff <= 0 && road) { c.yOff = 0; c.vy = 0; c.air = false; } }
-    if (c.yOff < -1.3 && !road || c.yOff < -6) {   // fell into the gap: respawn before it with a 2 s penalty
-      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + GAP_START - 4; c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = 0; c.pen = 2; if (!c.ai) Audio.back();
+    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.yOff <= gOff && road) { c.yOff = gOff; c.vy = 0; c.air = false; } } else c.yOff = gOff;
+    if (c.yOff < FALL && !road || c.yOff < FALL - 5) {   // fell into a gap: respawn before its ramp with a 2 s penalty
+      const fg = GP.find(g => dd > g.A - RAMP_L - 12 && dd < g.B + 8) || GP[0];
+      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.prevSlope = undefined; if (!c.ai) Audio.back();
     }
     // boost fill + pads
     c.boost = Math.min(1, c.boost + Math.max(0, c.v) * dt * 0.0045 * (boosting ? 0 : 1));
     for (const bu of BOOST_PADS) { const pd = bu * LAPLEN; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
+    for (const g of GP) if (g.l0 != null && c.lat >= g.l0 && c.lat <= g.l1) { const pd = g.A - 16; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
     c.s += c.v * dt;
   }
 
   function ai(c, dt) {
     c.tChange -= dt; if (c.tChange <= 0) { c.target = (Math.random() * 2 - 1) * (LAT_MAX - 0.5); c.tChange = 1.5 + Math.random() * 2.5; }
-    let tgt = c.target;
+    let tgt = c.target; const dA = ((startDist + c.s) % LAPLEN + LAPLEN) % LAPLEN; let near = null;
+    for (const g of GP) if (g.l0 != null && dA > g.A - 80 && dA < g.A + 1) { near = g; if (c.gapSeen !== g) { c.gapSeen = g; c.gapMiss = Math.random() < diff.miss; } }
+    if (near && !c.gapMiss) tgt = (near.l0 + near.l1) / 2 + Math.sin(c.skill * 40) * 2.5;
     for (const o of cars) if (o !== c && o.s > c.s - 3.5 && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
+    if (near && !c.gapMiss) tgt = clamp(tgt, near.l0 + 1.3, near.l1 - 1.3);
     const steer = clamp((clamp(tgt, -LAT_MAX, LAT_MAX) - c.lat) * 1.6, -1, 1);
     const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
-    c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = c.hold > 0 && c.boost > 0.05;
+    c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = (c.hold > 0 || (near && !c.gapMiss && near.A - dA < 22 && c.boost > 0.15)) && c.boost > 0.05;
     let jmp = false; if (c.air === false) for (const b of objsApi.balls) { const dz = ((b.d - (startDist + c.s)) % LAPLEN + LAPLEN) % LAPLEN; if (dz > 3 && dz < 8 && Math.abs(b.lat - c.lat) < 2.4) { if (c.jc !== b) { c.jc = b; c.jy = Math.random() < 0.55 * c.skill; } jmp = c.jy; } }
     step(c, steer, jmp, wantB, false, dt);
   }
