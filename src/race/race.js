@@ -175,7 +175,13 @@ export function createRace(ctx, stageId) {
   }
 
   objsApi = createObjects({ root, cars, fx, latMax: LAT_MAX, onHit: (c, kind, txt) => { if (c === player || kind === 'shoe' && c === player) { shakeT = kind === 'shoe' ? 0.2 : 0.5; popTxt.textContent = txt; popTxt.className = 'pop show k-' + kind; popTO = 0.9; } } });
-  if (ctx.renderer) objsApi.warm(ctx.renderer, scene, camera);
+  if (ctx.renderer) {   // draw every hidden thing once (items, effects, particles) so shaders, geometry and textures are on the GPU before the race
+    objsApi.warm(ctx.renderer, scene, camera);
+    const saved = []; root.traverse(o => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    try { ctx.renderer.render(scene, camera); } catch (e) { }
+    saved.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
+    popTxt.textContent = 'POW! BONK! BOING! SLIP! WHOOSH!'; popTxt.style.opacity = '0.01'; setTimeout(() => { popTxt.style.opacity = ''; popTxt.textContent = ''; }, 400);
+  }
   let simT = 0;
   /* ---------- main update ---------- */
   cars.forEach(c => place(c, 0)); camera.fov = 54; camera.updateProjectionMatrix();

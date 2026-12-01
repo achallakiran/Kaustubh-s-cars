@@ -106,3 +106,4 @@ body.portrait #rotate{display:grid}
 .pop{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.3);font:900 92px Fredoka,system-ui,sans-serif;color:#fff;-webkit-text-stroke:6px #3a1d80;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.25);opacity:0;pointer-events:none}
 .pop.show{animation:pw .9s ease-out forwards}.pop.k-glove,.pop.k-ball{color:#ff6b6b}.pop.k-banana{color:#ffe14d}.pop.k-shoe{color:#7fe08a}.pop.k-bonk{color:#ffb347}.pop.k-clown{color:#7fc4ff}
 @keyframes pw{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.25) rotate(5deg)}35%{transform:translate(-50%,-50%) scale(1) rotate(-3deg)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+.pop,.itm,.itmn,.sl{will-change:transform,opacity}
