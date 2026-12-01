@@ -1,6 +1,6 @@
 // Loop-track centreline: a figure-8 plastic toy track with a double loop, a bridge, a single loop and banked lobes.
 // The road is a full 3D frame per sample (forward F, up U, right R = F x U), so loops can turn the road upside down.
-// Loops are vertical circles (radius LR) with a sideways drift D so the exit lands beside the entry. Free steering stays on the road surface.
+// Loops are vertical circles (radius LR) with a sideways drift D (road width + gap) so the exit lane runs right beside the entry lane, like the real toy. Free steering stays on the road surface.
 const V3 = (x, y, z) => ({ x, y, z });
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const len = a => Math.hypot(a.x, a.y, a.z);
@@ -8,13 +8,16 @@ const nrm = a => { const l = len(a) || 1; return V3(a.x / l, a.y / l, a.z / l); 
 const sub = (a, b) => V3(a.x - b.x, a.y - b.y, a.z - b.z);
 const cross = (a, b) => V3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const sm5 = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };   // smootherstep: keeps the climbing and falling halves of a loop further apart
 const plat = (b, c, fl, w) => { const d = Math.abs(b - c); return d <= fl ? 1 : d >= w ? 0 : 1 - sm01((d - fl) / (w - fl)); };
 
 export const LOOP_CFG = {
-  R: 45, L: 156,               // lobe radius and straight length (crossing at the middle of each straight)
-  LR: 9.5, LB: 26, DRIFT: 21,  // loop radius, forward ground length used by a loop, sideways drift
-  HW: 14, LHW: 6.2,            // half road width normally / inside loops
+  L: 180, get R() { return this.L / (2 * Math.sqrt(3)); },   // straight length; lobe radius follows so the figure-8 closes (L/2 = R tan 60)
+  LR: 9.5, LB: 26, DRIFT: 17.5, // loop radius, forward ground length used by a loop, sideways drift (road width + 4.5 m gap)
+  HW: 6.5,                     // half road width, the same everywhere (no funnels)
   BASE_Y: 2.6, BRIDGE: 8.4,    // deck height above the toy-room floor, extra height of the bridge
+  KEEP: 38, BSHIFT: 14,                    // loops stay this far (along the straight) from the figure-8 crossing
+  RELAX: 64, FLAT: 16,         // sideways S-curve length after the single loop; no banking this close to a loop
   STEP: 0.5,
 };
 
@@ -33,32 +36,34 @@ export function buildLoopTable() {
     return { x: cx + Math.cos(a1) * C.R, z: cz + Math.sin(a1) * C.R, psi: s0.psi + dpsi };
   };
   for (let i = 0; i < 3; i++) { const e = evalSeg(segStart[i], segs[i], segs[i].n); segStart.push({ x: e.x, z: e.z, psi: e.psi, b: segStart[i].b + segs[i].n }); }
-  // exact analytic point on the base at distance b (wraps)
   function baseAt(b) {
-    b = ((b % BL) + BL) % BL; let i = 0; while (i < 3 && b >= segStart[i + 1].b) i++; return evalSeg(segStart[i], segs[i], b - segStart[i].b);
+    if (b < 0 || b >= BL) b = ((b % BL) + BL) % BL; let i = 0; while (i < 3 && b >= segStart[i + 1].b) i++; return evalSeg(segStart[i], segs[i], b - segStart[i].b);
   }
-  // loops (base distance where each starts, sideways sign), plus the end-of-loop relax
-  const S2 = C.L + ARC;                               // start of straight 2
-  const loops = [{ b: 6, sg: 1 }, { b: 6 + C.LB + 5, sg: -1 }, { b: S2 + 122, sg: 1 }];
-  const RELAX = 46;
-  const bridgeC = S2 + C.L / 2;
-  const elev = b => C.BASE_Y + C.BRIDGE * plat(b, bridgeC, 8, 40) + 0.5 * Math.sin(b * 0.021) * (1 - plat(b, bridgeC, 30, 60));
-  // lateral offset (to the driver's right) as a function of base distance (non-loop parts)
-  const lam = b => { b = ((b % BL) + BL) % BL; let v = 0; for (const lp of loops) { const e = lp.b + C.LB; if (b >= e && b < e + RELAX * (lp === loops[2] ? 1 : 0)) v = Math.max(v, C.DRIFT * (1 - sm01((b - e) / RELAX))); } return v; };
-  // lateral offset at the START of each loop (continuity): loop 0 starts at 0, loop 1 at +D, loop 2 at 0
-  const lamStart = [0, C.DRIFT, 0];
+  // Loops: a spaced pair on straight 1 either side of the crossing (A drifts right, the lane runs under the bridge, B drifts back),
+  // and a single loop on straight 2 after the bridge ramp (followed by a gentle S-curve back to the centre line).
+  const S2 = C.L + ARC, X1 = C.L / 2, X2 = S2 + C.L / 2;
+  const bridgeC = X2 + C.BSHIFT;   // the run between the paired loops sits DRIFT to the side, so the crossing moves along straight 2
+  const loops = [{ b: X1 - C.KEEP - C.LB, l0: 0, sg: 1 }, { b: X1 + C.KEEP, l0: C.DRIFT, sg: -1 }, { b: bridgeC + 46, l0: 0, sg: 1 }];
+  const elev = b => C.BASE_Y + C.BRIDGE * plat(b, bridgeC, 14, 44);
+  // lateral offset (to the driver's right) for the non-loop parts
+  const lam = b => {
+    if (b < 0 || b >= BL) b = ((b % BL) + BL) % BL;   // wrap only when needed: (b + BL) % BL loses precision at loop ends
+    if (b >= loops[0].b + C.LB && b < loops[1].b) return C.DRIFT;                 // run between the pair
+    const e = loops[2].b + C.LB; if (b >= e && b < e + C.RELAX) return C.DRIFT * (1 - sm01((b - e) / C.RELAX));
+    return 0;
+  };
   const rightOf = psi => V3(-Math.sin(psi), 0, Math.cos(psi));   // F x Up with F = (cos, 0, sin)
-  const raw = [];   // {p, lp, li, Ua, b}
+  const raw = [];
   const pushNon = b => { const q = baseAt(b), r = rightOf(q.psi), L = lam(b), y = elev(b); raw.push({ p: V3(q.x + r.x * L, y, q.z + r.z * L), lp: -1, li: -1, Ua: null }); };
   let b = 0; const STEPR = 0.25;
   while (b < BL - 1e-6) {
     const lp = loops.findIndex(l => Math.abs(b - l.b) < 1e-6 || (b <= l.b && b + STEPR > l.b));
     const L0 = lp >= 0 ? loops[lp] : null;
     if (L0 && b <= L0.b) {
-      const q = baseAt(L0.b), F0 = V3(Math.cos(q.psi), 0, Math.sin(q.psi)), Rt = rightOf(q.psi), y0 = elev(L0.b), l0 = lamStart[lp], NS = 420, c = C.LB / TAU;
+      const q = baseAt(L0.b), F0 = V3(Math.cos(q.psi), 0, Math.sin(q.psi)), Rt = rightOf(q.psi), y0 = elev(L0.b), l0 = L0.l0, NS = 420, c = C.LB / TAU;
       for (let k = 0; k < NS; k++) {
-        const th = k / NS * TAU, fw = C.LR * Math.sin(th) + c * th, hh = C.LR * (1 - Math.cos(th)), lat = l0 + L0.sg * C.DRIFT * sm01(th / TAU);
-        const nx = -Math.sin(th), ny = Math.cos(th);   // towards the circle centre in (forward, up)
+        const th = k / NS * TAU, fw = C.LR * Math.sin(th) + c * th, hh = C.LR * (1 - Math.cos(th)), lat = l0 + L0.sg * C.DRIFT * sm5(th / TAU);
+        const nx = -Math.sin(th), ny = Math.cos(th);
         const Ua = nrm(V3(F0.x * nx, ny, F0.z * nx));
         raw.push({ p: V3(q.x + F0.x * fw + Rt.x * lat, y0 + hh, q.z + F0.z * fw + Rt.z * lat), lp: th / TAU, li: lp, Ua });
       }
@@ -85,12 +90,15 @@ export function buildLoopTable() {
   const T = [];
   for (let i = 0; i < N; i++) {
     const f = F[i]; let U;
-    if (M[i].lp >= 0 && M[i].Ua) { U = M[i].Ua; } else { const k = sK[i], m = Math.hypot(k.x, k.z), mag = Math.min(0.28, m * 14); U = nrm(V3((m > 1e-6 ? k.x / m : 0) * mag, 1, (m > 1e-6 ? k.z / m : 0) * mag)); }
+    if (M[i].lp >= 0 && M[i].Ua) { U = M[i].Ua; } else { const k = sK[i], m = Math.hypot(k.x, k.z), mag = Math.min(0.28, m * 14) * sm01((distToLoop(i) - C.FLAT) / 14); U = nrm(V3((m > 1e-6 ? k.x / m : 0) * mag, 1, (m > 1e-6 ? k.z / m : 0) * mag)); }
     const ud = dot(U, f); U = nrm(V3(U.x - f.x * ud, U.y - f.y * ud, U.z - f.z * ud)); const R = cross(f, U);
-    const dl = distToLoop(i), hw = C.LHW + (C.HW - C.LHW) * sm01(dl / 22);
+    const hw = C.HW;
     const hl = Math.hypot(f.x, f.z) || 1;
     T.push({ x: P[i].x, y: P[i].y, z: P[i].z, tx: f.x / hl, tz: f.z / hl, ty: f.y, fx: f.x, fy: f.y, fz: f.z, ux: U.x, uy: U.y, uz: U.z, lx: R.x, ly: R.y, lz: R.z, hw, lp: M[i].lp, li: M[i].li, u: i / N, d: i * LAPLEN / N });
   }
   const spans = []; { let s = -1, li = -1; for (let i = 0; i <= N; i++) { const v = i < N ? T[i].lp >= 0 : false, id = i < N ? T[i].li : -2; if (v && s < 0) { s = i; li = id; } else if ((!v || id !== li) && s >= 0) { spans.push({ a: s * LAPLEN / N, b: i * LAPLEN / N, li }); s = v ? i : -1; li = id; } } }
-  return { TABLE: T, LAPLEN, N, spans, bridgeD: null };
+  // loop meta for the scenery (support frames): where each loop starts, its forward/right axes, and its lateral band
+  const meta = loops.map(L0 => { const q = baseAt(L0.b), F0 = V3(Math.cos(q.psi), 0, Math.sin(q.psi)), Rt = rightOf(q.psi), lo = Math.min(L0.l0, L0.l0 + L0.sg * C.DRIFT), hi = Math.max(L0.l0, L0.l0 + L0.sg * C.DRIFT);
+    return { x: q.x, z: q.z, y: elev(L0.b), F: F0, R: Rt, lo, hi, LR: C.LR, LB: C.LB, HW: C.HW }; });
+  return { TABLE: T, LAPLEN, N, spans, loops: meta, bridgeD: null };
 }

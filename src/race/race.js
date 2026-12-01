@@ -250,15 +250,17 @@ export function createRace(ctx, stageId) {
     const c = player, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     if (FRAMED && c.F) {   // follow the road frame, so loops turn the picture over; the picture rolls only partly (comfort)
       if (!camFrameInit) { camF.copy(c.F); camU.copy(c.U); camFrameInit = true; camPos.set(0, 0, 0); }
-      const inL = c.lp >= 0; camF.lerp(c.F, Math.min(1, dt * (inL ? 7 : 5))).normalize(); tmpV.copy(c.U).lerp(Y_UP, inL ? 0.3 : 0.15).normalize(); camU.lerp(tmpV, Math.min(1, dt * 4.5)).normalize();
-      const bk = inL ? 10 : 11.5 + Math.max(0, c.v - 8) * 0.28, upk = inL ? 5.2 : 6.2, dC = startDist + c.s, la = c.lat * 0.8;
-      const pb = sampleAt(dC - bk); let tx = pb.x + pb.lx * la + pb.ux * upk, ty = pb.y + pb.ly * la + pb.uy * upk, tz = pb.z + pb.lz * la + pb.uz * upk;
+      const inL = c.lp >= 0; camF.lerp(c.F, Math.min(1, dt * (inL ? 7 : 5))).normalize(); tmpV.copy(c.U).lerp(Y_UP, inL ? 0.3 : 0.15).normalize(); camU.lerp(tmpV, Math.min(1, dt * (inL ? 4.5 : 9))).normalize();
+      const bk = inL ? 14 : 11.5 + Math.max(0, c.v - 8) * 0.28, upk = inL ? 2.6 : 6.2, dC = startDist + c.s, la = c.lat * 0.8;
+      let tx, ty, tz;
+      if (inL) { const pb = sampleAt(dC - bk); tx = pb.x + pb.lx * la + pb.ux * upk; ty = pb.y + pb.ly * la + pb.uy * upk; tz = pb.z + pb.lz * la + pb.uz * upk; }   // inside a loop: ride the curve behind the car
+      else { tx = c.px - c.F.x * bk + c.U.x * upk; ty = c.py - c.F.y * bk + c.U.y * upk; tz = c.pz - c.F.z * bk + c.U.z * upk; }                                   // elsewhere: behind the car in its own frame (no hanging over a loop just left)
       const pf = sampleAt(dC + 7); camLook.set(pf.x + pf.lx * la + pf.ux * 1.2, pf.y + pf.ly * la + pf.uy * 1.2, pf.z + pf.lz * la + pf.uz * 1.2);
       if (camPos.lengthSq() === 0) camPos.set(tx, ty, tz); const kk = Math.min(1, dt * (inL ? 12 : 7)); camPos.x += (tx - camPos.x) * kk; camPos.y += (ty - camPos.y) * Math.min(1, dt * (inL ? 12 : 5)); camPos.z += (tz - camPos.z) * kk;
       camera.position.copy(camPos); if (shakeT > 0) { shakeT -= 1 / 60; camera.position.add(wp.set((Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9)); } if (c.boostT > 0) camera.position.add(wp.set((Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22));
       camera.up.copy(camU); camera.lookAt(camLook);
       const sp2 = clamp((c.v - 10) / 9, 0, 1); sl.style.opacity = sp2 * 0.9; sl.style.transform = 'rotate(' + (Math.random() * 6) + 'deg) scale(' + (1.25 + (c.boostT > 0 ? .25 : 0)) + ')';
-      const tf2 = 54 + clamp(c.v - 9, 0, 10) * 1.8 + (c.boostT > 0 ? 6 : 0) + (inL ? 6 : 0); fov += (tf2 - fov) * Math.min(1, dt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); } return;
+      const tf2 = 54 + clamp(c.v - 9, 0, 10) * 1.8 + (c.boostT > 0 ? 6 : 0) + (inL ? 3 : 0); fov += (tf2 - fov) * Math.min(1, dt * 3); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); } return;
     }
     if (!camInit) { camYaw = c.yaw; camInit = true; }
     let dy = c.yaw - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, dt * 4.5);

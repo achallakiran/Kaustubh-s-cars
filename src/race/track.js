@@ -38,7 +38,7 @@ const CFG = {
 CFG.loop = { custom: true, base: null, bridge: 0, start: 0.955, pads: [], gaps: [], zones: [], laps: 3,
   haz: { ball: [], pop: [], duck: [], drum: [], box: [0.30, 0.45, 0.58, 0.88, 0.95], baby: false, boulder: false }, elev: () => 0 };
 let cur = CFG.toy; const BRIDGE_H = () => cur.bridge;
-export let FRAMED = false, SPANS = [];
+export let FRAMED = false, SPANS = [], LOOPS = [];
 export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, GAPS = [], START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
 export { bridgeH as BRIDGE_H };
 export function TP(u) {
@@ -64,7 +64,7 @@ export function sampleAt(d) {
 export function setTrack(id) {
   cur = CFG[id] || CFG.toy; bridgeH = cur.bridge; ZONES = cur.zones; START_U = cur.start; BOOST_PADS = cur.pads; HAZ = cur.haz;
   if (cur.custom) {
-    const r = buildLoopTable(); FRAMED = true; TABLE = r.TABLE; LAPLEN = r.LAPLEN; N = r.N; SPANS = r.spans; startDist = START_U * LAPLEN;
+    const r = buildLoopTable(); FRAMED = true; TABLE = r.TABLE; LAPLEN = r.LAPLEN; N = r.N; SPANS = r.spans; LOOPS = r.loops; startDist = START_U * LAPLEN;
     BOOST_PADS = [...r.spans.map(sp => (((sp.a - 18) % LAPLEN) + LAPLEN) % LAPLEN / LAPLEN), 0.50, 0.80]; ZONES = []; GAPS = []; GAP = [2, 3]; return;
   }
   FRAMED = false; SPANS = [];
