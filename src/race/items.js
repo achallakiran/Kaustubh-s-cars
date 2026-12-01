@@ -43,7 +43,7 @@ const noShadow = o => o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.
 
 export function createObjects({ root, cars, fx, latMax, onHit }) {
   const objs = new THREE.Group(); root.add(objs);
-  const at = (s, lat) => { const p = sampleAt(startDist + s); return { p, x: p.x + p.lx * lat, y: p.y, z: p.z + p.lz * lat }; };
+  const at = (s, lat) => { const p = sampleAt(startDist + s); return { p, x: p.x + p.lx * lat, y: p.y + (p.ly || 0) * lat, z: p.z + p.lz * lat }; };
   const hidden = [];   // pooled things switched on and off
   const pool = (n, make) => { const a = []; for (let i = 0; i < n; i++) { const o = make(); o.visible = false; objs.add(o); hidden.push(o); a.push(o); } return a; };
   const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });

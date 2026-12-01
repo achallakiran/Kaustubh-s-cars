@@ -1,5 +1,6 @@
 // Toy-stage figure-8 track: analytic curve + arc-length table. Distances are metres along one lap.
 // Long figure-8 with S-bends (about 430 m a lap). Centerline is a lemniscate plus a sinusoidal sideways offset.
+import { buildLoopTable } from './loopTrack.js';
 const wrapd = (u, c) => ((u - c + 0.5) % 1 + 1) % 1 - 0.5;
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const plat = (u, c, fl, w) => { const d = Math.abs(wrapd(u, c)); return d <= fl ? 1 : d >= w ? 0 : 1 - sm01((d - fl) / (w - fl)); };
@@ -34,7 +35,10 @@ const CFG = {
     elev: dElev,
   },
 };
+CFG.loop = { custom: true, base: null, bridge: 0, start: 0.955, pads: [], gaps: [], zones: [], laps: 3,
+  haz: { ball: [], pop: [], duck: [], drum: [], box: [0.30, 0.45, 0.58, 0.88, 0.95], baby: false, boulder: false }, elev: () => 0 };
 let cur = CFG.toy; const BRIDGE_H = () => cur.bridge;
+export let FRAMED = false, SPANS = [];
 export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, GAPS = [], START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
 export { bridgeH as BRIDGE_H };
 export function TP(u) {
@@ -49,11 +53,21 @@ const out = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lx: 1, lz: 0, u: 0, slope: 0 };
 export function sampleAt(d) {
   d = ((d % LAPLEN) + LAPLEN) % LAPLEN; const f = d / LAPLEN * N, i = Math.floor(f) % N, k = (i + 1) % N, t = f - Math.floor(f), a = TABLE[i], b = TABLE[k];
   out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = a.z + (b.z - a.z) * t; out.tx = a.tx + (b.tx - a.tx) * t; out.tz = a.tz + (b.tz - a.tz) * t;
-  const l = Math.hypot(out.tx, out.tz) || 1; out.tx /= l; out.tz /= l; out.lx = -out.tz; out.lz = out.tx; out.u = d / LAPLEN; out.slope = (b.y - a.y) / STEP; return out;
+  const l = Math.hypot(out.tx, out.tz) || 1; out.tx /= l; out.tz /= l; out.lx = -out.tz; out.lz = out.tx; out.u = d / LAPLEN; out.slope = (b.y - a.y) / STEP;
+  if (FRAMED) { const L = (k) => a[k] + (b[k] - a[k]) * t; out.ux = L('ux'); out.uy = L('uy'); out.uz = L('uz'); out.lx = L('lx'); out.ly = L('ly'); out.lz = L('lz'); out.fx = L('fx'); out.fy = L('fy'); out.fz = L('fz'); out.hw = L('hw'); out.lp = t < 0.5 ? a.lp : b.lp;
+    let m = Math.hypot(out.lx, out.ly, out.lz) || 1; out.lx /= m; out.ly /= m; out.lz /= m; m = Math.hypot(out.ux, out.uy, out.uz) || 1; out.ux /= m; out.uy /= m; out.uz /= m; m = Math.hypot(out.fx, out.fy, out.fz) || 1; out.fx /= m; out.fy /= m; out.fz /= m;
+    out.slope = out.lp >= 0 ? 0 : out.fy; }
+  else { out.ux = 0; out.uy = 1; out.uz = 0; out.ly = 0; out.hw = TW / 2; out.lp = -1; out.fx = out.tx; out.fy = 0; out.fz = out.tz; }
+  return out;
 }
 /* Select the stage's track. Rebuilds the arc-length table; all exports above are live bindings. */
 export function setTrack(id) {
   cur = CFG[id] || CFG.toy; bridgeH = cur.bridge; ZONES = cur.zones; START_U = cur.start; BOOST_PADS = cur.pads; HAZ = cur.haz;
+  if (cur.custom) {
+    const r = buildLoopTable(); FRAMED = true; TABLE = r.TABLE; LAPLEN = r.LAPLEN; N = r.N; SPANS = r.spans; startDist = START_U * LAPLEN;
+    BOOST_PADS = [...r.spans.map(sp => (((sp.a - 18) % LAPLEN) + LAPLEN) % LAPLEN / LAPLEN), 0.50, 0.80]; ZONES = []; GAPS = []; GAP = [2, 3]; return;
+  }
+  FRAMED = false; SPANS = [];
   if (id !== 'dino') { let best = 1e9; for (let i = 0; i <= 120; i++) for (let j = 0; j <= 120; j++) { const u = 0.17 + i * 0.001, v = 0.67 + j * 0.001, a = cur.base(u * TAU), b = cur.base(v * TAU), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < best) { best = d; UC1 = u; UC2 = v; } } }
   const RAW = 8000, raw = [], cum = [0]; for (let i = 0; i <= RAW; i++) raw.push(TP(i / RAW));
   for (let i = 1; i <= RAW; i++) { const a = raw[i - 1], b = raw[i]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); }
