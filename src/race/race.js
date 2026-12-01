@@ -3,6 +3,7 @@ import * as T from '../voxel/toolkit.js';
 import { Input, bindPad } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
+import { makeStego, makeRex } from '../voxel/dinos.js';
 import { sampleAt, LAPLEN, TABLE, TW, GAPS, zoneAt, hasRoad, startDist, BOOST_PADS, setTrack } from './track.js';
 import { makeMonkey, makeClown, makeSoldier, makeDuckie, makeDino, seatChar } from '../voxel/characters.js';
 import { createObjects, ITEMS } from './items.js';
@@ -14,7 +15,7 @@ const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [
 const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05 } };
 const STAGEDEF = {
   toy: { build: buildToyStage, boss: 'monkey', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
-  dino: { build: buildDinoStage, fall: -4.2, boss: 'trex', rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
+  dino: { build: buildDinoStage, fall: -4.2, boss: 'trex', runners: { trex: { k: 'rex', sc: 1.35, o: {} }, tric: { k: 'stego', sc: 1.5, o: { col: 0x4da6ff, plateA: 0xffffff, plateB: 0xffd23f, band: 0xff5d73 } }, stego: { k: 'stego', sc: 1.5, o: { hat: true } }, ptero: { k: 'stego', sc: 1.5, o: { col: 0xe58bd8, glasses: true, plateA: 0x7fe0ff, plateB: 0xffffff } } }, rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
 };
 let FALL = -1.3;
 const RAMP_L = 6, RAMP_H = 1.1, RAMP_VY = 12.5;
@@ -34,9 +35,11 @@ export function createRace(ctx, stageId) {
 
   /* ---------- cars ---------- */
   const cars = [];
+  function makeRunner(R) { const d = R.k === 'rex' ? makeRex(R.o) : makeStego(R.o); const g = new THREE.Group(), b = new THREE.Group(); g.add(b); b.add(d.g); return { g, b, wheels: [], flames: [], kid: null, anim: d.update, dino: d }; }
   function addCar(type, name, ai, skill, slot) {
-    const mesh = T.makeCar(type, !ai); const sc = type === SD.boss ? 1.8 : CAR_SCALE; mesh.g.scale.setScalar(sc); root.add(mesh.g);
-    if (ai && DRIVER[type]) seatChar(mesh, DRIVER[type][0](), DRIVER[type][1]);
+    const RUN = ai && SD.runners && SD.runners[type];
+    const mesh = RUN ? makeRunner(RUN) : T.makeCar(type, !ai); const sc = RUN ? RUN.sc || 1.25 : type === SD.boss ? 1.8 : CAR_SCALE; mesh.g.scale.setScalar(sc); root.add(mesh.g);
+    if (ai && !RUN && DRIVER[type]) seatChar(mesh, DRIVER[type][0](), DRIVER[type][1]);
     if (!ai && mesh.kid) T.buildFace(mesh.kid.face, 'shout');
     const c = { type, name, ai, skill, mesh, sc, s: -4 - Math.floor(slot / 3) * 5.5, lat: (slot % 3 - 1) * 3.6, v: 0, vLat: 0, yOff: 0, vy: 0, air: false, boost: 0.35, boostT: 0, pen: 0, lap: 1, fin: false, ft: 0, lapT0: 0, bestLap: 1e9, target: 0, tChange: 0, hold: 0, lastSafe: 0, hopped: false, yaw: 0, phi: 0 };
     cars.push(c); return c;
@@ -90,10 +93,28 @@ export function createRace(ctx, stageId) {
     c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = trackYaw - c.phi;   // lateral velocity to the track-right turns the nose that way
     if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0; c.mesh.g.rotation.set(0, c.yaw + c.spinA, 0, 'YXZ'); c.fy = c.yaw;
     const pit = -Math.atan(p.slope) * 0.9 - (c.air ? c.vy * 0.015 : 0) - (!c.air && c.yOff > 0.05 ? Math.atan(RAMP_H / RAMP_L) : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
-    T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
+    if (c.mesh.anim) c.mesh.anim(performance.now() / 1000, Math.max(0, c.v), { stun: c.stun > 0 }); T.spinWheels(c.mesh, c.v * dt / 0.28); c.mesh.flames.forEach(f => { f.visible = c.boostT > 0 && Math.random() > 0.1; f.scale.z = 1 + Math.random() * 1.4; });
     if (dt > 0) { fxT += 0; if (c.boostT > 0 && (!c.ai || Math.random() < 0.4)) { const fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw); fx.emit(c.px - fx0 * 2.2 * c.sc / 1.5, c.py + 0.8, c.pz - fz0 * 2.2 * c.sc / 1.5, [0xff3b1f, 0xff8c2e, 0xffd23f], c.ai ? 1 : 3, 2.4, 1.2, 0.28 * c.sc / 1.5, 0.4, 0); }
       else if (c.v > 7 && !c.air && Math.random() < 0.3) fx.emit(c.px - Math.sin(c.yaw) * 1.8, c.py + 0.15, c.pz - Math.cos(c.yaw) * 1.8, [0xf6efe0, 0xe8dcc8], 1, 1.2, 0.6, 0.18, 0.4, -1); }
     c.u = p.u; c.px = p.x + p.lx * l; c.pz = p.z + p.lz * l; c.py = gy; c.tx = p.tx; c.tz = p.tz; c.slope = p.slope;
+  }
+
+
+  /* ---------- roaring T-Rex: telegraphed, audible, stuns and shoves cars in range ---------- */
+  const warn = document.createElement('div'); warn.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);font:900 34px/1 system-ui,sans-serif;color:#fff;background:#e63946;padding:8px 18px;border-radius:14px;border:4px solid #fff;box-shadow:0 4px 0 #8a1c25;opacity:0;transition:opacity .15s;pointer-events:none;z-index:6;letter-spacing:1px'; warn.textContent = '⚠ T-REX ROAR!'; hud.appendChild(warn);
+  function roarCheck() {
+    let w = false;
+    for (const r of stage.roars) {
+      const pd = Math.hypot((player.px || 0) - r.x, (player.pz || 0) - r.z);
+      if (r.tel && pd < 90) { w = true; if (!r.growl) { r.growl = true; Audio.tone(70, 1.3, 'sawtooth', clamp(0.3 * (1 - pd / 90), 0.04, 0.3), 25); } } else if (!r.tel) r.growl = false;
+      if (r.on && r.fired !== r.id) { r.fired = r.id; const v = clamp(1.1 - pd / 130, 0.08, 1);
+        Audio.tone(95, 1.0, 'sawtooth', 0.4 * v, -45); Audio.tone(150, 0.9, 'square', 0.22 * v, -90, 0.04); Audio.tone(55, 1.1, 'sawtooth', 0.35 * v, -15, 0.02); Audio.tone(420, 0.5, 'sawtooth', 0.1 * v, -300, 0.05);
+        if (pd < 110) shakeT = Math.max(shakeT, 0.6 * v + 0.15);
+        for (const c of cars) { if (!c.px) continue; const dx = c.px - r.x, dz = c.pz - r.z, dist = Math.hypot(dx, dz); if (dist < r.R && c.yOff < 6 && !c.fin) {
+          if (c.shield > 0) { objsApi.hit(c, 'roar', null); continue; }
+          objsApi.hit(c, 'roar', null); const p = sampleAt(startDist + c.s), side = Math.sign(dx * p.lx + dz * p.lz) || 1; c.vLat += side * 11; c.v *= 0.55; } } }
+    }
+    warn.style.opacity = w && state === 'race' ? 1 : 0;
   }
 
   function step(c, steer, wantJump, wantBoost, wantBrake, dt) {
@@ -133,9 +154,10 @@ export function createRace(ctx, stageId) {
     // crests: when the ground drops away faster than the car can follow, it takes off (arcade rule)
     if (!c.air && c.v > 6 && c.prevSlope !== undefined) { const rel = c.v * (c.prevSlope - c.slope); if (rel > 0.3) { c.vy = Math.min(6, rel * 4); c.air = true; } }
     c.prevSlope = c.slope;
+    if (!road && !c.drop && c.yOff < 0.8) { c.drop = true; c.air = true; c.vy = Math.min(c.vy, -3); }   // road ended under a low car: it drops into the crack, however fast it was going
     if (!c.air && !road) { c.air = true; c.vy = 0; }
-    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.yOff <= gOff && road) { c.yOff = gOff; c.vy = 0; c.air = false; } } else c.yOff = gOff;
-    if (c.yOff < FALL && !road || c.yOff < FALL - 5) {   // fell into a gap: respawn before its ramp with a 2 s penalty
+    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.drop) c.v *= 1 - 0.6 * dt; if (c.yOff <= gOff && road && !c.drop) { c.yOff = gOff; c.vy = 0; c.air = false; } } else c.yOff = gOff;
+    if (c.yOff < FALL && (!road || c.drop) || c.yOff < FALL - 5) {   c.drop = false;   // fell into a gap: respawn before its ramp with a 2 s penalty
       const fg = GP.find(g => dd > g.A - RAMP_L - 12 && dd < g.B + 8) || GP[0];
       c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.prevSlope = undefined; if (!c.ai) Audio.back();
     }
@@ -235,7 +257,7 @@ export function createRace(ctx, stageId) {
         if (racing) {
           step(player, Input.ax, Input.pressed.jump || Input.held.jump, Input.held.boost, Input.held.brake, dt);
           for (const c of cars) if (c.ai) ai(c, dt);
-          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true); if (stage.update) stage.update(simT, player);
+          collide(); simT += dt; if (Input.pressed.use && player.item && player.stun <= 0) objsApi.use(player); objsApi.update(dt, simT, c => ranks().indexOf(c) + 1, true); if (stage.update) stage.update(simT, player); if (stage.roars) roarCheck();
         } else for (const c of cars) if (c.fin && c.ai) { c.v *= 0.98; c.s += c.v * dt; }
         for (const c of cars) {
           const lapNow = Math.floor(c.s / LAPLEN) + 1;

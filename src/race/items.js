@@ -2,6 +2,7 @@
 // Everything is built once up front and pooled, so using an item never allocates or compiles anything mid-race.
 import * as T from '../voxel/toolkit.js';
 import { Audio } from '../core/audio.js';
+import { makeStego } from '../voxel/dinos.js';
 import { makeClown, makeDuckie, makeBabyDino } from '../voxel/characters.js';
 import { sampleAt, LAPLEN, startDist, HAZ } from './track.js';
 const THREE = window.THREE;
@@ -16,7 +17,7 @@ const pick = w => { let t = 0; for (const k in w) t += w[k]; let r = Math.random
 const WEIGHTS = [{ bubble: 3, banana: 3, shoe: 1, ball: 1, glove: 1 }, { glove: 3, ball: 3, shoe: 2, banana: 1, bubble: 1 }, { glove: 3, ball: 3, shoe: 2, banana: 1, bubble: 1 }, { shoe: 4, glove: 3, ball: 3, bubble: 1 }, { shoe: 4, glove: 3, ball: 3, bubble: 1 }];
 const HITS = {   // stun seconds, hop, label colour and word
   ball: { stun: 1.3, vy: 0, txt: 'OUCH!' }, clown: { stun: 1.2, vy: 7, txt: 'BOING!' }, banana: { stun: 1.7, vy: 6, txt: 'SLIP!', spin: 20 },
-  duck: { stun: 1.0, vy: 5, txt: 'QUACK!' }, drum: { stun: 1.6, vy: 12, txt: 'BOOM!' },
+  duck: { stun: 1.0, vy: 5, txt: 'QUACK!' }, drum: { stun: 1.6, vy: 12, txt: 'BOOM!' }, roar: { stun: 1.3, vy: 3, txt: 'ROAAAR!' },
   bonk: { stun: 1.4, vy: 14, txt: 'BONK!' }, glove: { stun: 1.6, vy: 9, txt: 'POW!', shove: 14 },
 };
 
@@ -50,6 +51,7 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   const blob = () => { const m = new THREE.Mesh(blobGeo, blobMat); m.renderOrder = 1; return m; };
 
   /* ---- rolling beach-ball pals: bounce side to side with a cute face ---- */
+  HITS.drum.txt = HAZ.boulder ? 'STOMP!' : 'BOOM!';
   const BALL_U = HAZ.ball, POP_U = HAZ.pop, DUCK_U = HAZ.duck, DRUM_U = HAZ.drum, BOX_U = HAZ.box;
   const balls = BALL_U.map((u, i) => {
     const g = new THREE.Group(), roll = new THREE.Group(), face = new THREE.Group(); g.add(roll, face);
@@ -79,16 +81,16 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   });
 
   /* ---- waddling duck family: mum and three ducklings march across the road ---- */
-  const ducks = DUCK_U.map((u, i) => { const row = [], g = new THREE.Group(); for (let k = 0; k < 4; k++) { const d = HAZ.baby ? makeBabyDino(k) : makeDuckie(); d.scale.setScalar(k ? 1.05 : 1.6); g.add(d); row.push({ d, k }); } objs.add(g); noShadow(g); return { g, row, d: u * LAPLEN, per: 11 + i, off: i * 3.7, lat: 0, dir: 1 }; });
+  const ducks = (HAZ.baby ? [] : DUCK_U).map((u, i) => { const row = [], g = new THREE.Group(); for (let k = 0; k < 4; k++) { const d = HAZ.baby ? makeBabyDino(k) : makeDuckie(); d.scale.setScalar(k ? 1.05 : 1.6); g.add(d); row.push({ d, k }); } objs.add(g); noShadow(g); return { g, row, d: u * LAPLEN, per: 11 + i, off: i * 3.7, lat: 0, dir: 1 }; });
   /* ---- rolling drum: a big marching-band drum rolls down the road towards you ---- */
-  const drums = DRUM_U.map((u, i) => { const g = new THREE.Group(), roll = new THREE.Group(); g.add(roll); if (HAZ.boulder) { T.SPH(roll, 0, 0, 0, 2.5, 0x9a8878, {}, 8, 6); for (let k = 0; k < 9; k++) { const a = k * 2.4, b = k * 1.3; WB(roll, Math.cos(a) * 2.2, Math.sin(b) * 2.0, Math.sin(a) * 2.2, 1.1 + (k % 3) * 0.3, 0.9, 1.0, [0x7d6e60, 0xb3a18c, 0x8a7a69][k % 3]); } WB(roll, 0, 2.3, 0.4, 1.4, 0.5, 1.4, 0x6ea85a); WB(roll, 2.2, -0.4, -0.6, 0.5, 0.5, 0.5, 0xffffff); }
+  const drums = DRUM_U.map((u, i) => { const g = new THREE.Group(), roll = new THREE.Group(); g.add(roll); let dino = null; if (HAZ.boulder) { dino = makeStego({ col: [0x8fd14f, 0xffa23c, 0x59c9ff][i % 3], plateA: 0xffffff, plateB: [0xff5d73, 0xffd23f, 0xb388ff][i % 3], band: 0xff3b3b }); dino.g.scale.setScalar(1.7); roll.add(dino.g); }
     else {
     const body = CYL(roll, 0, 0, 0, 2.3, 2.3, 7.4, 0xe63946, 18); body.rotation.z = Math.PI / 2;
     for (const sx of [-3.7, 3.7]) { const r = CYL(roll, sx, 0, 0, 2.4, 2.4, 0.5, 0xcfd8dc, 18); r.rotation.z = Math.PI / 2; }
     for (const sx of [-1.8, 0, 1.8]) { const r = CYL(roll, sx, 0, 0, 2.34, 2.34, 0.45, 0xffffff, 18); r.rotation.z = Math.PI / 2; }
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; WB(roll, 0, Math.sin(a) * 2.5, Math.cos(a) * 2.5, 7, 0.3, 0.3, 0xffd23f).rotation.x = -a; }
     }
-    const b = blob(); b.scale.set(2.6, 1, 4.5); objs.add(g); objs.add(b); noShadow(g); return { g, roll, blob: b, d0: u * LAPLEN, span: 90, sp: 10, lat: 0, d: 0, ph: i * 31 }; });
+    const b = blob(); b.scale.set(2.6, 1, 4.5); objs.add(g); objs.add(b); noShadow(g); return { g, roll, dino, blob: b, d0: u * LAPLEN, span: 90, sp: HAZ.boulder ? 12 : 10, lat: 0, d: 0, ph: i * 31 }; });
   /* ---- item boxes: purple "?" gifts with a glow, respawn after 4 s ---- */
   const qMat = new THREE.MeshBasicMaterial({ map: qTex() }), qGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7), glowMat = new THREE.SpriteMaterial({ map: glowTex('#d9b8ff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
   const boxes = []; BOX_U.forEach(u => { for (let i = 0; i < 9; i++) { const g = new THREE.Group(), cube = new THREE.Mesh(qGeo, qMat), glow = new THREE.Sprite(glowMat); glow.scale.set(3.6, 3.6, 1); g.add(cube, glow); const b = blob(); b.scale.setScalar(1.1); objs.add(g); objs.add(b); boxes.push({ g, cube, blob: b, d: u * LAPLEN, lat: (i - 4) * 2.9, t: 0 }); } });
@@ -150,7 +152,7 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
     for (const q of ducks) { const ph = ((t + q.off) % q.per) / q.per, n = Math.floor((t + q.off) / q.per), L = latMax * 0.9, from = n % 2 ? L : -L, to = -from; q.dir = Math.sign(to - from); q.lat = from + (to - from) * Math.min(1, ph / 0.8); const walking = ph < 0.8; const base = at(q.d - startDist, 0);
       q.g.position.set(base.x, base.y, base.z); q.g.rotation.y = 0; q.g.visible = true;   // children are placed in world offsets from the group
       q.row.forEach((r, k) => { const lat = q.lat - q.dir * (k ? 2.6 + k * 1.8 : 0), a = at(q.d - startDist, lat); r.d.position.set(a.x - base.x, a.y - base.y + (walking ? Math.abs(Math.sin(t * 9 + k)) * 0.35 : 0), a.z - base.z); r.d.rotation.y = Math.atan2(q.dir * a.p.lx, q.dir * a.p.lz); r.d.rotation.z = walking ? Math.sin(t * 9 + k) * 0.18 : 0; r.lat = lat; }); q.walk = walking; }
-    for (const q of drums) { const tt = (t * q.sp + q.ph) % q.span, n = Math.floor((t * q.sp + q.ph) / q.span); q.d = q.d0 + q.span - tt; q.lat = Math.sin(n * 2.3 + q.ph) * latMax * 0.65; const a = at(q.d - startDist, q.lat); q.g.position.set(a.x, a.y + 2.3, a.z); q.g.rotation.y = Math.atan2(a.p.lx, a.p.lz); q.roll.rotation.x += q.sp / 2.3 * dt * -1; q.blob.position.set(a.x, a.y + 0.06, a.z); q.blob.rotation.y = q.g.rotation.y; }
+    for (const q of drums) { const tt = (t * q.sp + q.ph) % q.span, n = Math.floor((t * q.sp + q.ph) / q.span); q.d = q.d0 + q.span - tt; q.lat = Math.sin(n * 2.3 + q.ph) * latMax * 0.65; const a = at(q.d - startDist, q.lat); if (q.dino) { q.lat += 0; q.g.position.set(a.x, a.y, a.z); q.g.rotation.y = Math.atan2(-a.p.tx, -a.p.tz); q.dino.update(t + q.ph, 9.5, null); } else { q.g.position.set(a.x, a.y + 2.3, a.z); q.g.rotation.y = Math.atan2(a.p.lx, a.p.lz); q.roll.rotation.x += q.sp / 2.3 * dt * -1; } q.blob.position.set(a.x, a.y + 0.06, a.z); q.blob.rotation.y = q.g.rotation.y; q.hr = q.dino ? 2.3 : 4.6; }
     for (const b of boxes) { if (b.t > 0) { b.t -= dt; b.g.visible = b.t <= 0; b.blob.visible = b.g.visible; } const a = at(b.d - startDist, b.lat); const bob = Math.sin(t * 3 + b.lat) * 0.2; b.g.position.set(a.x, a.y + 1.6 + bob, a.z); b.cube.rotation.y = t * 1.8; b.cube.rotation.x = Math.sin(t * 1.3 + b.lat) * 0.25; b.blob.position.set(a.x, a.y + 0.06, a.z); b.blob.scale.setScalar(1.1 - bob * 0.3); }
     for (const c of cars) {
       c.shield = Math.max(0, c.shield - dt); c.shieldM.visible = c.shield > 0 && (c.shield > 1.2 || Math.floor(t * 8) % 2 === 0); if (c.shield > 0) c.shieldM.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
@@ -160,7 +162,7 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
       if (c.stun <= 0) {
         for (const b of balls) if (Math.abs(wrap(startDist + c.s - b.d)) < 1.9 && Math.abs(c.lat - b.lat) < 2.1 && c.yOff < 1.5 + b.h) hit(c, 'ball');
         for (const q of ducks) if (q.walk && Math.abs(wrap(startDist + c.s - q.d)) < 1.6 && q.row.some(r => Math.abs(c.lat - r.lat) < 1.5) && c.yOff < 1.1) hit(c, 'duck');
-        for (const q of drums) if (Math.abs(wrap(startDist + c.s - q.d)) < 2.8 && Math.abs(c.lat - q.lat) < 4.6 && c.yOff < 2.7) hit(c, 'drum');
+        for (const q of drums) if (Math.abs(wrap(startDist + c.s - q.d)) < 2.8 && Math.abs(c.lat - q.lat) < (q.hr || 4.6) && c.yOff < 2.7) hit(c, 'drum');
         for (const q of pops) if (Math.abs(wrap(startDist + c.s - q.d)) < 2.0 && Math.abs(c.lat - q.lat) < 2.4 && c.yOff < 1.3 && q.h < 3.2) hit(c, 'clown');
         for (const p of bananaPool) if (p.g.visible && Math.abs(wrap(c.s - p.s)) < 2.1 && Math.abs(c.lat - p.lat) < 2.1 && c.yOff < 0.8) { hit(c, 'banana', p.owner); p.life = 0.001; }
       }
@@ -184,5 +186,5 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   }
   // show every pooled thing once so the renderer builds all of its shaders before the race starts
   function warm(renderer, scene, camera) { hidden.forEach(o => o.visible = true); cars.forEach(c => { c.sneak.visible = true; c.shieldM.visible = true; }); try { renderer.compile(scene, camera); } catch (e) { } hidden.forEach(o => o.visible = false); cars.forEach(c => { c.sneak.visible = false; c.shieldM.visible = false; }); }
-  return { balls, pops, ducks, drums, update, use, give, warm, dispose() { root.remove(objs); } };
+  return { hit, balls, pops, ducks, drums, update, use, give, warm, dispose() { root.remove(objs); } };
 }

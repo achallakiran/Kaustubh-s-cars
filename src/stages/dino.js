@@ -2,6 +2,7 @@
 // The track circles the volcano over rolling ground; terrain is a voxel heightfield cut around the road; cracks have lava below.
 import * as T from '../voxel/toolkit.js';
 import { skyDome, cloudSprites, checkerTex, placeAt } from './toy.js';
+import { makeBronto, makeRex, makePtero, makeCheerer } from '../voxel/dinos.js';
 import { TP, TW, ZONES, BOOST_PADS, START_U, TABLE, GAPS, LAPLEN, hasRoad } from '../race/track.js';
 const THREE = window.THREE;
 const { WB, SPH, BOX } = T;
@@ -13,7 +14,7 @@ let sd = 17; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /* ---------- island shape ---------- */
 const CS = 2, GX0 = -186, GX1 = 252, GZ0 = -146, GZ1 = 146, NX = Math.ceil((GX1 - GX0) / CS), NZ = Math.ceil((GZ1 - GZ0) / CS);
 const ISL = [[208, -62, 12], [228, 44, 10], [196, 98, 8], [240, -8, 6]];
-const VOLC_R = 44, VOLC_TOP = 52, CRATER_R = 5.5, ROAD_HALF = TW / 2 + 0.9;
+const VOLC_R = 52, VOLC_TOP = 80, CRATER_R = 5.5, ROAD_HALF = TW / 2 + 0.9;
 const NO = { h: 0, dc: 0 };
 function nat(x, z) {
   const dx = (x - 5) / 172, dz = z / 136, e = Math.hypot(dx, dz), th = Math.atan2(dz, dx);
@@ -24,7 +25,7 @@ function nat(x, z) {
     h += k * 2.6 * sm(-55, -130, x);
   }
   const r = Math.hypot(x, z);
-  if (r < VOLC_R + 2 && dc > 0) { let v = Math.min(62 * (1 - r / VOLC_R), VOLC_TOP); if (r < CRATER_R) v = VOLC_TOP - 5; if (v > h) h = v; }
+  if (r < VOLC_R + 2 && dc > 0) { let v = Math.min(VOLC_TOP * 1.3 * (1 - r / VOLC_R), VOLC_TOP); if (r < CRATER_R) v = VOLC_TOP - 5; if (v > h) h = v; }
   for (const s of ISL) { const d = Math.hypot(x - s[0], z - s[1]); if (d < s[2]) { const ih = -0.5 + 1.9 * sm(0, s[2] * 0.42, s[2] - d); if (ih > h) { h = ih; dc = 0.05; } } }
   NO.h = h; NO.dc = dc; return NO;
 }
@@ -155,29 +156,39 @@ export function buildDinoStage(scene) {
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(TW + 3.4, 1.6), new THREE.MeshBasicMaterial({ map: checkerTex(), side: THREE.DoubleSide })); ban.position.set(0, 12.6, 0); grp.add(ban); WB(grp, 0, 11.8, 0, TW + 3.6, 0.3, 0.3, 0xf3ecd8); WB(grp, 0, 0.03, 0, TW, 0.04, 0.6, 0xffffff); }
 
   /* ---------- volcano: lava veins, crater, smoke, bombs ---------- */
-  const vein = []; for (let a = 0; a < 7; a++) for (let r = 5; r < 40; r += 1.5) { const ang = a * 0.897 + 0.35 + Math.sin(r * 0.21 + a) * 0.07; vein.push([Math.cos(ang) * r, Math.sin(ang) * r, 1.0 + (r / 40) * 1.4]); }
+  const vein = []; for (let a = 0; a < 7; a++) for (let r = 5; r < 49; r += 1.5) { const ang = a * 0.897 + 0.35 + Math.sin(r * 0.21 + a) * 0.07; vein.push([Math.cos(ang) * r, Math.sin(ang) * r, 1.0 + (r / 40) * 1.4]); }
   const veinM = inst(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), vein.length);
   vein.forEach((v, k) => { const gy = groundAt(v[0], v[1]); dummy.position.set(v[0], gy + 0.1, v[1]); dummy.scale.set(v[2], 0.3, v[2]); dummy.rotation.set(0, k, 0); dummy.updateMatrix(); veinM.setMatrixAt(k, dummy.matrix); veinM.setColorAt(k, col.setHex(k % 3 ? 0xff8a1f : 0xffc23a)); });
   veinM.instanceMatrix.needsUpdate = true; veinM.instanceColor.needsUpdate = true;
   const pool = new THREE.Mesh(new THREE.CylinderGeometry(CRATER_R - 0.6, CRATER_R - 0.6, 0.4, 14), new THREE.MeshBasicMaterial({ map: lavaT })); pool.position.set(0, VOLC_TOP - 4.8, 0); g.add(pool);
   const sm0 = smokeTex(), puffs = []; for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sm0, transparent: true, depthWrite: false, opacity: 0, fog: true })); sp.userData.ph = i / 10; g.add(sp); puffs.push(sp); }
-  const bombs = []; for (let i = 0; i < 4; i++) { const b = SPH(g, 0, 60, 0, 1.1, 0xff7a1f, { emissive: 0xc03a00 }); b.userData = { ph: i * 1.9, ang: i * 1.7 + 0.4, rr: 30 + i * 3 }; bombs.push(b); }
 
   /* ---------- trees, bushes, palms, rocks ---------- */
   const keep = []; const rDist = (x, z) => roadDist(x, z);
   // long-neck dinos by the road (static for now; necks sway)
-  const bronto = (x, z, yaw, s, colr) => {
-    const o2 = new THREE.Group(); o2.position.set(x, groundAt(x, z), z); o2.rotation.y = yaw; o2.scale.setScalar(s); g.add(o2); const dk = 0x3c8f4e;
-    for (const lx of [-2.2, 1.2]) for (const lz of [-5, 3]) WB(o2, lx + 0.5, 0, lz + 0.5, 1.6, 4, 1.6, dk);
-    WB(o2, 0, 3.7, -0.5, 6.4, 4.4, 12, colr); const neck = new THREE.Group(); neck.position.set(0, 7.8, 5.2); o2.add(neck);
-    for (let k = 0; k < 6; k++) WB(neck, 0, k * 0.7, k * 0.9, 2.2 - k * 0.12, 0.9, 2.2 - k * 0.12, colr);
-    WB(neck, 0, 4.6, 5.4, 2.6, 2.2, 3.4, colr); WB(neck, -0.9, 5.0, 7.2, 0.5, 0.5, 0.3, 0xffffff); WB(neck, 0.9, 5.0, 7.2, 0.5, 0.5, 0.3, 0xffffff); WB(neck, -0.9, 5.1, 7.4, 0.25, 0.3, 0.2, 0x222222); WB(neck, 0.9, 5.1, 7.4, 0.25, 0.3, 0.2, 0x222222);
-    const tail = new THREE.Group(); tail.position.set(0, 3.9, -6.5); o2.add(tail); for (let k = 0; k < 4; k++) WB(tail, 0, 0, -k * 1.4, 2.4 - k * 0.4, 1.4 - k * 0.2, 1.6, colr);
-    for (let k = 0; k < 5; k++) WB(o2, 0, 8.1 + (k % 2) * 0.3, -3.5 + k * 2, 0.7, 0.9, 1, 0xffd23f);
-    o.dinos.push({ neck, tail, ph: rnd() * 6 }); };
+  const bronto = (x, z, yaw, sc, colr) => { const d = makeBronto({ col: colr }); d.g.position.set(x, groundAt(x, z), z); d.g.rotation.y = yaw; d.g.scale.setScalar(sc); g.add(d.g); o.dinos.push({ d, ph: rnd() * 6 }); };
   o.dinos = [];
-  [[0.10, 0x58c26b], [0.40, 0xffb347], [0.56, 0x6ec3ff], [0.84, 0xb388ff]].forEach(([u, c]) => { const p = TP(u); let best = 1, bd = 0; for (const s of [-1, 1]) { const d = Math.hypot(p.x + p.lx * s * 30, p.z + p.lz * s * 30); if (d > bd) { bd = d; best = s; } }
-    const x = p.x + p.lx * best * (TW / 2 + 17), z = p.z + p.lz * best * (TW / 2 + 17); bronto(x, z, Math.atan2(-best * p.lx, -best * p.lz), 1.25, c); keep.push([x, z, 17]); });
+  [[0.10, 0x58c26b], [0.40, 0xffb347], [0.56, 0x6ec3ff], [0.84, 0xb388ff], [0.97, 0xff8fb8]].forEach(([u, c]) => { const p = TP(u); let best = 1, bd = 0; for (const s of [-1, 1]) { const d = Math.hypot(p.x + p.lx * s * 30, p.z + p.lz * s * 30); if (d > bd) { bd = d; best = s; } }
+    const x = p.x + p.lx * best * (TW / 2 + 17), z = p.z + p.lz * best * (TW / 2 + 17); bronto(x, z, Math.atan2(-best * p.lx, -best * p.lz), 2.5, c); keep.push([x, z, 20]); });
+
+  /* ---------- roaring T-Rexes standing beside the track ---------- */
+  o.roars = [];
+  const ringM = () => new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  [[0.27, 0, 0xd9483a], [0.67, 4.2, 0x5fbf4a]].forEach(([u, off, cc], i) => { const p = TP(u); let best = 1, bd = 0; for (const sd3 of [-1, 1]) { const d = Math.hypot(p.x + p.lx * sd3 * 30, p.z + p.lz * sd3 * 30); if (d > bd) { bd = d; best = sd3; } }
+    const x = p.x + p.lx * best * (TW / 2 + 11), z = p.z + p.lz * best * (TW / 2 + 11), gy = groundAt(x, z), d = makeRex({ col: cc }); d.g.position.set(x, gy, z); d.g.rotation.y = Math.atan2(-best * p.lx, -best * p.lz); d.g.scale.setScalar(3.1); g.add(d.g);
+    const r1 = ringM(), r2 = ringM(); [r1, r2].forEach(r => { r.rotation.x = -Math.PI / 2; r.position.set(x, gy + 1.4, z); r.visible = false; g.add(r); });
+    keep.push([x, z, 16]); o.roars.push({ x, z, y: gy, d, r1, r2, off, on: false, tel: false, id: -1, R: 34, started: false }); });
+  /* ---------- cheering spectators ---------- */
+  o.cheer = []; { const gapNear = u => [0.20, 0.47, 0.74].some(c => Math.abs(((u - c + 0.5) % 1) - 0.5) < 0.022); let n = 0;
+    for (let k = 0; k < 46; k++) { const cluster = k < 14, u = cluster ? START_U + (k - 7) * 0.0052 : (k * 0.0217 + rnd() * 0.01) % 1; if (!cluster && gapNear(u)) continue; const p = TP(((u % 1) + 1) % 1), side = k % 2 ? 1 : -1, lat = side * (TW / 2 + 3 + (cluster ? 2 + (k % 3) * 2.4 : rnd() * 4)), x = p.x + p.lx * lat, z = p.z + p.lz * lat;
+      if (Math.hypot(x, z) < VOLC_R + 3 || keep.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] - 6)) continue; const c = makeCheerer(n % 3, n++); c.g.position.set(x, groundAt(x, z), z); c.g.rotation.y = Math.atan2(-side * p.lx, -side * p.lz) + (rnd() - 0.5) * 0.5; c.g.scale.setScalar(1.7 + rnd() * 0.3); g.add(c.g); o.cheer.push(c); } }
+  /* ---------- pterodactyls circling the volcano ---------- */
+  const ptero = []; for (let i = 0; i < 4; i++) { const p = makePtero({ col: [0xb388ff, 0xff8fb8, 0x6ec3ff, 0xffb347][i] }); p.g.scale.setScalar(2.6); g.add(p.g); ptero.push({ p, ph: i * 1.6, R: 92 + i * 9, H: 48 + i * 7 }); }
+  /* ---------- eruption fire ---------- */
+  const fireT = smokeTex(), fire = []; for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireT, color: i % 2 ? 0xff8a1f : 0xffd23a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); sp.userData.k = i / 9; g.add(sp); fire.push(sp); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireT, color: 0xff7a1f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, fog: false })); glow.position.set(0, VOLC_TOP - 2, 0); glow.scale.set(26, 18, 1); g.add(glow);
+  const bombs2 = []; for (let i = 0; i < 14; i++) { const b = SPH(g, 0, -50, 0, 1.2 + (i % 3) * 0.4, 0xff7a1f, { emissive: 0xd04a00 }); const tr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireT, color: 0xff9a3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8, fog: false })); tr.scale.set(5, 5, 1); b.add(tr); b.visible = false; b.userData = { a: i * 0.9 + 0.3, v: 0, t: -1, rr: 22 + (i * 7) % 34, dly: i * 0.28 }; bombs2.push(b); }
+  o.erupt = 0;
   const trees = [], bushes = [], palms = [], rocks = [];
   for (let x = -176; x < 200; x += 4.6) for (let z = -140; z < 142; z += 4.6) {
     const i = Math.floor((x - GX0) / CS), j = Math.floor((z - GZ0) / CS), hv = hash(i * 7, j * 11); if (hv > 0.97 && false) continue;
@@ -213,10 +224,21 @@ export function buildDinoStage(scene) {
   o.update = (t, pl) => {
     w1.offset.set(t * 0.012, t * 0.008); w2.offset.set(-t * 0.02, t * 0.014); lavaT.offset.set(t * 0.03, t * 0.02);
     if (o.foam) o.foam.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.6);
-    puffs.forEach(sp => { const k = (sp.userData.ph + t * 0.05) % 1; sp.position.set(Math.sin(k * 5 + sp.userData.ph * 9) * 3, VOLC_TOP + 1 + k * 26, Math.cos(k * 4 + sp.userData.ph * 7) * 2); const sc = 6 + k * 18; sp.scale.set(sc, sc, 1); sp.material.opacity = Math.sin(k * 3.14) * 0.75; });
-    bombs.forEach(b => { const T0 = 6.5, k = ((t + b.userData.ph) % T0) / T0, a = b.userData.ang + Math.floor((t + b.userData.ph) / T0) * 2.3; if (k > 0.5) { b.visible = false; return; } b.visible = true; const q = k / 0.5, rr = b.userData.rr * q;
-      b.position.set(Math.cos(a) * rr, VOLC_TOP + 4 * q + 22 * 4 * q * (1 - q) - 40 * q * q * 0.9, Math.sin(a) * rr); });
-    o.dinos.forEach(d => { d.neck.rotation.y = Math.sin(t * 0.6 + d.ph) * 0.22; d.neck.rotation.x = Math.sin(t * 1.3 + d.ph) * 0.06; d.tail.rotation.y = Math.sin(t * 1.1 + d.ph) * 0.3; });
+    o.dinos.forEach(q => q.d.update(t, q.ph));
+    /* volcano eruption cycle: 18 s, active 5.5 s */
+    { const cyc = 18, ph = (t + 6) % cyc, act = ph < 5.5, e = act ? Math.sin(Math.min(1, ph / 5.5) * Math.PI) ** 0.6 : 0; o.erupt = e; const n = Math.floor((t + 6) / cyc);
+      glow.material.opacity = 0.28 + 0.12 * Math.sin(t * 2.3) + e * 0.55; glow.scale.set(26 + e * 14, 18 + e * 22, 1);
+      veinM.material.color.setScalar(0.8 + 0.2 * Math.sin(t * 2.1) + e * 0.35);
+      fire.forEach((sp, i) => { const k = (sp.userData.k + t * 0.9) % 1; sp.visible = e > 0.02; sp.position.set(Math.sin(t * 3 + i * 2) * (1 + k * 3) * (1 + e), VOLC_TOP - 2 + k * 46 * e, Math.cos(t * 2.4 + i * 3) * (1 + k * 3) * (1 + e)); const sc = (5 + (1 - k) * 8) * (0.5 + e); sp.scale.set(sc, sc, 1); sp.material.opacity = e * (1 - k) * 0.9; });
+      puffs.forEach(sp => { const k = (sp.userData.ph + t * (0.05 + e * 0.05)) % 1; sp.position.set(Math.sin(k * 5 + sp.userData.ph * 9) * 3 * (1 + e * 2), VOLC_TOP + 1 + k * (26 + e * 20), Math.cos(k * 4 + sp.userData.ph * 7) * 2 * (1 + e * 2)); const sc = 6 + k * 18 + e * 10; sp.scale.set(sc, sc, 1); sp.material.opacity = Math.sin(k * 3.14) * (0.75 + e * 0.2); sp.material.color.setScalar(1 - e * 0.55); });
+      bombs2.forEach(b => { const u = b.userData; if (act && u.t < 0 && ph > u.dly && ph < u.dly + 0.2) { u.t = 0; u.vx = Math.cos(u.a + n * 2.1) * u.rr / 3.0; u.vz = Math.sin(u.a + n * 2.1) * u.rr / 3.0; u.vy = 26 + (u.rr % 7); b.position.set(0, VOLC_TOP, 0); }
+        if (u.t >= 0) { u.t += 1 / 60; b.visible = true; b.position.x += u.vx / 60; b.position.z += u.vz / 60; u.vy -= 22 / 60; b.position.y += u.vy / 60; if (u.vy < 0 && b.position.y < groundAt(b.position.x, b.position.z) + 0.5) { u.t = -1; b.visible = false; } if (u.t > 6) { u.t = -1; b.visible = false; } } else b.visible = false; }); }
+    /* roaring T-Rexes */
+    o.roars.forEach((r, i) => { const T0 = 10, tt = t + r.off, ph = tt % T0, id = Math.floor(tt / T0); r.tel = ph >= 6.4 && ph < 7.8; r.on = ph >= 7.8 && ph < 8.8; r.id = id;
+      r.d.update(t, 0, null); const k = r.tel ? (ph - 6.4) / 1.4 : r.on ? 1 : ph >= 8.8 && ph < 9.5 ? 1 - (ph - 8.8) / 0.7 : 0; r.d.roar(k, r.on ? Math.sin(t * 38) * 0.05 : 0); r.d.b.position.y = r.on ? Math.sin(t * 50) * 0.06 : r.d.b.position.y;
+      const w = r.on ? ph - 7.8 : -1; [r.r1, r.r2].forEach((rg, j) => { const f = w - j * 0.22; rg.visible = f > 0; if (f > 0) { const sc = 3 + f * 33; rg.scale.set(sc, sc, 1); rg.material.opacity = Math.max(0, 0.7 - f * 0.65); } }); });
+    o.cheer.forEach((c, i) => { const near = pl && Math.hypot((pl.px || 0) - c.g.position.x, (pl.pz || 0) - c.g.position.z) < 32; c.update(t, near); });
+    ptero.forEach(q => { const a = t * 0.22 + q.ph; q.p.g.position.set(Math.cos(a) * q.R, q.H + Math.sin(t * 0.7 + q.ph) * 3, Math.sin(a) * q.R * 0.82); q.p.g.rotation.y = Math.atan2(-Math.sin(a) * q.R, Math.cos(a) * q.R * 0.82); q.p.g.rotation.z = -0.3; q.p.update(t, q.ph); });
   };
   return o;
 }
