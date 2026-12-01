@@ -177,7 +177,8 @@ export function buildDinoStage(scene) {
   [[0.27, 0, 0xd9483a], [0.67, 4.2, 0x5fbf4a]].forEach(([u, off, cc], i) => { const p = TP(u); let best = 1, bd = 0; for (const sd3 of [-1, 1]) { const d = Math.hypot(p.x + p.lx * sd3 * 30, p.z + p.lz * sd3 * 30); if (d > bd) { bd = d; best = sd3; } }
     const x = p.x + p.lx * best * (TW / 2 + 11), z = p.z + p.lz * best * (TW / 2 + 11), gy = groundAt(x, z), d = makeRex({ col: cc }); d.g.position.set(x, gy, z); d.g.rotation.y = Math.atan2(-best * p.lx, -best * p.lz); d.g.scale.setScalar(3.1); g.add(d.g);
     const r1 = ringM(), r2 = ringM(); [r1, r2].forEach(r => { r.rotation.x = -Math.PI / 2; r.position.set(x, gy + 1.4, z); r.visible = false; g.add(r); });
-    keep.push([x, z, 16]); o.roars.push({ x, z, y: gy, d, r1, r2, off, on: false, tel: false, id: -1, R: 34, started: false }); });
+    const waves = [0, 1, 2].map(() => { const w = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); w.visible = false; d.g.add(w); return w; });
+    keep.push([x, z, 16]); o.roars.push({ waves, x, z, y: gy, d, r1, r2, off, on: false, tel: false, id: -1, R: 34, started: false }); });
   /* ---------- cheering spectators ---------- */
   o.cheer = []; { const gapNear = u => [0.20, 0.47, 0.74].some(c => Math.abs(((u - c + 0.5) % 1) - 0.5) < 0.022); let n = 0;
     for (let k = 0; k < 46; k++) { const cluster = k < 14, u = cluster ? START_U + (k - 7) * 0.0052 : (k * 0.0217 + rnd() * 0.01) % 1; if (!cluster && gapNear(u)) continue; const p = TP(((u % 1) + 1) % 1), side = k % 2 ? 1 : -1, lat = side * (TW / 2 + 3 + (cluster ? 2 + (k % 3) * 2.4 : rnd() * 4)), x = p.x + p.lx * lat, z = p.z + p.lz * lat;
@@ -235,7 +236,8 @@ export function buildDinoStage(scene) {
         if (u.t >= 0) { u.t += 1 / 60; b.visible = true; b.position.x += u.vx / 60; b.position.z += u.vz / 60; u.vy -= 22 / 60; b.position.y += u.vy / 60; if (u.vy < 0 && b.position.y < groundAt(b.position.x, b.position.z) + 0.5) { u.t = -1; b.visible = false; } if (u.t > 6) { u.t = -1; b.visible = false; } } else b.visible = false; }); }
     /* roaring T-Rexes */
     o.roars.forEach((r, i) => { const T0 = 10, tt = t + r.off, ph = tt % T0, id = Math.floor(tt / T0); r.tel = ph >= 6.4 && ph < 7.8; r.on = ph >= 7.8 && ph < 8.8; r.id = id;
-      r.d.update(t, 0, null); const k = r.tel ? (ph - 6.4) / 1.4 : r.on ? 1 : ph >= 8.8 && ph < 9.5 ? 1 - (ph - 8.8) / 0.7 : 0; r.d.roar(k, r.on ? Math.sin(t * 38) * 0.05 : 0); r.d.b.position.y = r.on ? Math.sin(t * 50) * 0.06 : r.d.b.position.y;
+      r.d.update(t, 0, null); const k = r.tel ? (ph - 6.4) / 1.4 : r.on ? 1 : ph >= 8.8 && ph < 9.5 ? 1 - (ph - 8.8) / 0.7 : 0; r.d.roar(k, r.on ? Math.sin(t * 38) * 0.05 : 0, r.on ? 'on' : 'tel'); r.d.b.position.y = r.on ? Math.sin(t * 50) * 0.06 : r.d.b.position.y;
+      r.waves.forEach((wv, j) => { const f = r.on ? ph - 7.8 - j * 0.16 : -1; wv.visible = f > 0; if (f > 0) { const sc = 0.4 + f * 5.5; wv.scale.set(sc, sc, 1); wv.position.set(0, 2.3, 2.2 + f * 5); wv.material.opacity = Math.max(0, 0.85 - f * 0.85); } });
       const w = r.on ? ph - 7.8 : -1; [r.r1, r.r2].forEach((rg, j) => { const f = w - j * 0.22; rg.visible = f > 0; if (f > 0) { const sc = 3 + f * 33; rg.scale.set(sc, sc, 1); rg.material.opacity = Math.max(0, 0.7 - f * 0.65); } }); });
     o.cheer.forEach((c, i) => { const near = pl && Math.hypot((pl.px || 0) - c.g.position.x, (pl.pz || 0) - c.g.position.z) < 32; c.update(t, near); });
     ptero.forEach(q => { const a = t * 0.22 + q.ph; q.p.g.position.set(Math.cos(a) * q.R, q.H + Math.sin(t * 0.7 + q.ph) * 3, Math.sin(a) * q.R * 0.82); q.p.g.rotation.y = Math.atan2(-Math.sin(a) * q.R, Math.cos(a) * q.R * 0.82); q.p.g.rotation.z = -0.3; q.p.update(t, q.ph); });

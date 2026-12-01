@@ -70,7 +70,8 @@ export function makeRex(o = {}) {
     b.position.y = stun ? 0 : Math.abs(Math.sin(f)) * 0.16 * run + Math.sin(t * 2.2) * 0.012; b.rotation.z = stun ? Math.sin(t * 20) * 0.08 : Math.sin(f) * 0.05 * run; b.rotation.x = 0.05 + run * 0.1;
     tail.rotation.y = Math.sin(f * 0.5) * (0.3 + 0.25 * run); head.rotation.x = Math.sin(f * 2) * 0.06 * run + (stun ? 0.3 : 0); head.rotation.y = stun ? Math.sin(t * 14) * 0.45 : 0;
     arms.forEach((a, i) => { a.rotation.x = Math.sin(f * 2 + i) * 0.5 * (0.3 + run); }); jaw.rotation.x = run > 0.7 ? 0.1 + Math.abs(Math.sin(f * 2)) * 0.1 : 0.04;
-  }, roar(k, w) { head.rotation.x = -0.55 * k + (w || 0); jaw.rotation.x = 0.95 * k; b.rotation.x = -0.12 * k; b.scale.set(1 + 0.08 * k, 1 + 0.05 * k, 1 + 0.08 * k); arms.forEach(a => { a.rotation.x = -0.9 * k; }); } };
+  }, roar(k, w, phase) {   // k 0..1 = how far into the pose; phase 'tel' bends forward and winds up, 'on' thrusts the head and opens wide
+    const on = phase === 'on'; b.rotation.x = 0.62 * k; head.rotation.x = on ? -0.2 + (w || 0) : 0.25 * k; head.position.z = (4 + (on ? 2.5 : 0) * k) * V; jaw.rotation.x = on ? 1.0 : 0.25 * k; b.scale.set(1 + 0.06 * k, 1 + 0.04 * k, 1 + 0.06 * k); arms.forEach(a => { a.rotation.x = -0.9 * k; }); } };
 }
 
 /* ---------- Long-neck (brachiosaurus), nested bone chains sway and munch ---------- */

@@ -101,12 +101,11 @@ export function createRace(ctx, stageId) {
 
 
   /* ---------- roaring T-Rex: telegraphed, audible, stuns and shoves cars in range ---------- */
-  const warn = document.createElement('div'); warn.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);font:900 34px/1 system-ui,sans-serif;color:#fff;background:#e63946;padding:8px 18px;border-radius:14px;border:4px solid #fff;box-shadow:0 4px 0 #8a1c25;opacity:0;transition:opacity .15s;pointer-events:none;z-index:6;letter-spacing:1px'; warn.textContent = '⚠ T-REX ROAR!'; hud.appendChild(warn);
   function roarCheck() {
     let w = false;
     for (const r of stage.roars) {
       const pd = Math.hypot((player.px || 0) - r.x, (player.pz || 0) - r.z);
-      if (r.tel && pd < 90) { w = true; if (!r.growl) { r.growl = true; Audio.tone(70, 1.3, 'sawtooth', clamp(0.3 * (1 - pd / 90), 0.04, 0.3), 25); } } else if (!r.tel) r.growl = false;
+      if (r.tel && pd < 90) { if (!r.growl) { r.growl = true; Audio.tone(70, 1.3, 'sawtooth', clamp(0.3 * (1 - pd / 90), 0.04, 0.3), 25); } } else if (!r.tel) r.growl = false;
       if (r.on && r.fired !== r.id) { r.fired = r.id; const v = clamp(1.1 - pd / 130, 0.08, 1);
         Audio.tone(95, 1.0, 'sawtooth', 0.4 * v, -45); Audio.tone(150, 0.9, 'square', 0.22 * v, -90, 0.04); Audio.tone(55, 1.1, 'sawtooth', 0.35 * v, -15, 0.02); Audio.tone(420, 0.5, 'sawtooth', 0.1 * v, -300, 0.05);
         if (pd < 110) shakeT = Math.max(shakeT, 0.6 * v + 0.15);
@@ -114,7 +113,6 @@ export function createRace(ctx, stageId) {
           if (c.shield > 0) { objsApi.hit(c, 'roar', null); continue; }
           objsApi.hit(c, 'roar', null); const p = sampleAt(startDist + c.s), side = Math.sign(dx * p.lx + dz * p.lz) || 1; c.vLat += side * 11; c.v *= 0.55; } } }
     }
-    warn.style.opacity = w && state === 'race' ? 1 : 0;
   }
 
   function step(c, steer, wantJump, wantBoost, wantBrake, dt) {
