@@ -2,15 +2,14 @@
 // Everything is built once up front and pooled, so using an item never allocates or compiles anything mid-race.
 import * as T from '../voxel/toolkit.js';
 import { Audio } from '../core/audio.js';
-import { makeClown, makeDuckie } from '../voxel/characters.js';
-import { sampleAt, LAPLEN, startDist } from './track.js';
+import { makeClown, makeDuckie, makeBabyDino } from '../voxel/characters.js';
+import { sampleAt, LAPLEN, startDist, HAZ } from './track.js';
 const THREE = window.THREE;
 const { WB, SPH, CYL } = T;
 export const ITEMS = {
   shoe: ['👟', 'Rocket Sneakers', 'Huge speed burst'], banana: ['🍌', 'Banana Peel', 'Drops behind you'], ball: ['🏐', 'Bouncy Ball', 'Bounces and bonks'],
   bubble: ['🛡️', 'Bubble Shield', 'Blocks and reflects'], glove: ['🥊', 'Spring Glove', 'Punches the car ahead'],
 };
-const BALL_U = [0.06, 0.15, 0.34, 0.585, 0.73], POP_U = [0.105, 0.39, 0.555, 0.82], DUCK_U = [0.03, 0.30, 0.60], DRUM_U = [0.12, 0.62], BOX_U = [0.07, 0.36, 0.58, 0.86];
 const wrap = d => ((d % LAPLEN) + LAPLEN + LAPLEN / 2) % LAPLEN - LAPLEN / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = w => { let t = 0; for (const k in w) t += w[k]; let r = Math.random() * t; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'shoe'; };
@@ -51,6 +50,7 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   const blob = () => { const m = new THREE.Mesh(blobGeo, blobMat); m.renderOrder = 1; return m; };
 
   /* ---- rolling beach-ball pals: bounce side to side with a cute face ---- */
+  const BALL_U = HAZ.ball, POP_U = HAZ.pop, DUCK_U = HAZ.duck, DRUM_U = HAZ.drum, BOX_U = HAZ.box;
   const balls = BALL_U.map((u, i) => {
     const g = new THREE.Group(), roll = new THREE.Group(), face = new THREE.Group(); g.add(roll, face);
     roll.add(beachBall(1.4));
@@ -79,12 +79,15 @@ export function createObjects({ root, cars, fx, latMax, onHit }) {
   });
 
   /* ---- waddling duck family: mum and three ducklings march across the road ---- */
-  const ducks = DUCK_U.map((u, i) => { const row = [], g = new THREE.Group(); for (let k = 0; k < 4; k++) { const d = makeDuckie(); d.scale.setScalar(k ? 1.05 : 1.6); g.add(d); row.push({ d, k }); } objs.add(g); noShadow(g); return { g, row, d: u * LAPLEN, per: 11 + i, off: i * 3.7, lat: 0, dir: 1 }; });
+  const ducks = DUCK_U.map((u, i) => { const row = [], g = new THREE.Group(); for (let k = 0; k < 4; k++) { const d = HAZ.baby ? makeBabyDino(k) : makeDuckie(); d.scale.setScalar(k ? 1.05 : 1.6); g.add(d); row.push({ d, k }); } objs.add(g); noShadow(g); return { g, row, d: u * LAPLEN, per: 11 + i, off: i * 3.7, lat: 0, dir: 1 }; });
   /* ---- rolling drum: a big marching-band drum rolls down the road towards you ---- */
-  const drums = DRUM_U.map((u, i) => { const g = new THREE.Group(), roll = new THREE.Group(); g.add(roll); const body = CYL(roll, 0, 0, 0, 2.3, 2.3, 7.4, 0xe63946, 18); body.rotation.z = Math.PI / 2;
+  const drums = DRUM_U.map((u, i) => { const g = new THREE.Group(), roll = new THREE.Group(); g.add(roll); if (HAZ.boulder) { T.SPH(roll, 0, 0, 0, 2.5, 0x9a8878, {}, 8, 6); for (let k = 0; k < 9; k++) { const a = k * 2.4, b = k * 1.3; WB(roll, Math.cos(a) * 2.2, Math.sin(b) * 2.0, Math.sin(a) * 2.2, 1.1 + (k % 3) * 0.3, 0.9, 1.0, [0x7d6e60, 0xb3a18c, 0x8a7a69][k % 3]); } WB(roll, 0, 2.3, 0.4, 1.4, 0.5, 1.4, 0x6ea85a); WB(roll, 2.2, -0.4, -0.6, 0.5, 0.5, 0.5, 0xffffff); }
+    else {
+    const body = CYL(roll, 0, 0, 0, 2.3, 2.3, 7.4, 0xe63946, 18); body.rotation.z = Math.PI / 2;
     for (const sx of [-3.7, 3.7]) { const r = CYL(roll, sx, 0, 0, 2.4, 2.4, 0.5, 0xcfd8dc, 18); r.rotation.z = Math.PI / 2; }
     for (const sx of [-1.8, 0, 1.8]) { const r = CYL(roll, sx, 0, 0, 2.34, 2.34, 0.45, 0xffffff, 18); r.rotation.z = Math.PI / 2; }
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; WB(roll, 0, Math.sin(a) * 2.5, Math.cos(a) * 2.5, 7, 0.3, 0.3, 0xffd23f).rotation.x = -a; }
+    }
     const b = blob(); b.scale.set(2.6, 1, 4.5); objs.add(g); objs.add(b); noShadow(g); return { g, roll, blob: b, d0: u * LAPLEN, span: 90, sp: 10, lat: 0, d: 0, ph: i * 31 }; });
   /* ---- item boxes: purple "?" gifts with a glow, respawn after 4 s ---- */
   const qMat = new THREE.MeshBasicMaterial({ map: qTex() }), qGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7), glowMat = new THREE.SpriteMaterial({ map: glowTex('#d9b8ff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });

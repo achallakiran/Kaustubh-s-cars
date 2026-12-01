@@ -5,22 +5,22 @@ import { TP, TW, GAP, ZONES, zoneAt, BOOST_PADS, START_U, LAPLEN, hasRoad, UC1, 
 const THREE = window.THREE;
 const { B, WB, CYL, SPH, M, BOX } = T;
 
-function skyDome(stops) {
+export function skyDome(stops) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 256); stops.forEach(s => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
   const m = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -10; return m;
 }
-function stripeTex(a, b) {
+export function stripeTex(a, b) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? b : a; x.fillRect(i * 16, 0, 16, 128); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; return t;
 }
-function checkerTex() {
+export function checkerTex() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
   for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#222' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); }
   return new THREE.CanvasTexture(c);
 }
-const placeAt = (o, p, lat, up) => { o.position.set(p.x + p.lx * (lat || 0), p.y + (up || 0), p.z + p.lz * (lat || 0)); o.rotation.y = Math.atan2(p.tx, p.tz); };
+export const placeAt = (o, p, lat, up) => { o.position.set(p.x + p.lx * (lat || 0), p.y + (up || 0), p.z + p.lz * (lat || 0)); o.rotation.y = Math.atan2(p.tx, p.tz); };
 
 
 function parquetTex() {
@@ -40,7 +40,7 @@ function rugTex() {
   for (let i = 0; i < 46; i++) { const a = i / 46 * 6.2832, rx = 512 * 0.94, ry = 256 * 0.94; x.fillStyle = ['#ff6b8b', '#4da6ff', '#ffd23f', '#7fd36b'][i % 4]; x.beginPath(); x.arc(512 + Math.cos(a) * rx * 0.97, 256 + Math.sin(a) * ry * 0.97, 7, 0, 6.2832); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
-function trackTex() {
+export function trackTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 512, 0); g.addColorStop(0, '#e9e9f2'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#e9e9f2'); x.fillStyle = g; x.fillRect(0, 0, 512, 64);
   x.fillStyle = 'rgba(40,60,120,.16)'; for (let k = 1; k < 12; k++) x.fillRect(k * 512 / 12 - 1.5, 0, 3, 64);
@@ -49,7 +49,7 @@ function trackTex() {
   for (let i = 0; i < 500; i++) { x.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.12) + ')'; x.fillRect(Math.random() * 512, Math.random() * 64, 2, 2); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
-function cloudSprites(g) {
+export function cloudSprites(g) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
   [[70, 78, 38], [112, 62, 48], [156, 70, 44], [190, 84, 30], [128, 88, 40]].forEach(b => { const gr = x.createRadialGradient(b[0], b[1], 2, b[0], b[1], b[2]); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 128); });
   const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: 0.9 });

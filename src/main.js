@@ -30,6 +30,7 @@ function go(next) {
     if (next === 'title') state = createTitle(ctx);
     else if (next === 'house') state = createHouse(ctx);
     else if (next === 'stage:toy') state = createRace(ctx, 'toy');
+    else if (next === 'stage:dino') state = createRace(ctx, 'dino');
     else state = createStub(ctx, STAGES[next.split(':')[1]]?.name || next);
     fade.classList.remove('on');
   }, 300);

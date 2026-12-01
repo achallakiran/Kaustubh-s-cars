@@ -6,10 +6,11 @@ const { WB, CYL, SPH } = T;
 let seed = 1234567; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 const PAL = [0xc98a4b, 0xf5f0e6, 0xffd23f, 0xb8c4cc, 0x7fd36b, 0xff9aa8, 0x7fc4ff, 0xb388ff];
 
-export function buildCrowd(g, keepOut) {
+export function buildCrowd(g, keepOut, opt = {}) {
+  const BX = opt.bx || 126, BZ = opt.bz || 82;
   const spots = []; for (let i = 0; i < TABLE.length; i += 4) spots.push(TABLE[i]);
   const clear = (x, z, m) => { for (const p of spots) if (Math.hypot(p.x - x, p.z - z) < TW / 2 + m) return false; return true; };
-  const free = (x, z, m) => clear(x, z, m) && Math.abs(x) < 126 && Math.abs(z) < 82 && keepOut.every(k => Math.hypot(x - k[0], z - k[1]) > k[2]);
+  const free = (x, z, m) => clear(x, z, m) && Math.abs(x) < BX && Math.abs(z) < BZ && keepOut.every(k => Math.hypot(x - k[0], z - k[1]) > k[2]);
   /* ---- stands ---- */
   const stands = [];
   for (let i = 0; i < TABLE.length && stands.length < 12; i += 26) for (const side of [1, -1]) {
@@ -53,7 +54,7 @@ export function buildCrowd(g, keepOut) {
   update(0, { v: 0, boostT: 0 }); update(0, { v: 0, boostT: 0 });
   /* ---- decorations in the open floor ---- */
   const used = stands.map(s => [s.x, s.z, 16]); let placed = 0;
-  for (let tries = 0; tries < 500 && placed < 46; tries++) {
+  for (let tries = 0; tries < 500 && placed < (opt.decor === false ? 0 : 46); tries++) {
     const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 164; if (!free(x, z, 8) || used.some(u => Math.hypot(u[0] - x, u[1] - z) < u[2])) continue;
     const kind = (rnd() * 6) | 0, c = PAL[(rnd() * PAL.length) | 0], s = 1 + rnd() * 1.6; placed++; used.push([x, z, 6 * s]);
     if (kind === 0) { const n = 2 + ((rnd() * 3) | 0); for (let k = 0; k < n; k++) T.abc(g, x - 1.5 * s / 2 + (k % 2) * 0.5, k * 3 * s, z - 1.5 * s / 2, 3 * s, PAL[(k + placed) % PAL.length], 'ABCDEFGH'[(k * 3 + placed) % 8], k * 0.4); }

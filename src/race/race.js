@@ -3,23 +3,29 @@ import * as T from '../voxel/toolkit.js';
 import { Input, bindPad } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { Save } from '../core/save.js';
-import { sampleAt, LAPLEN, TABLE, TW, GAP, zoneAt, hasRoad, startDist, BOOST_PADS } from './track.js';
-import { makeMonkey, makeClown, makeSoldier, makeDuckie, seatChar } from '../voxel/characters.js';
+import { sampleAt, LAPLEN, TABLE, TW, GAP, zoneAt, hasRoad, startDist, BOOST_PADS, setTrack } from './track.js';
+import { makeMonkey, makeClown, makeSoldier, makeDuckie, makeDino, seatChar } from '../voxel/characters.js';
 import { createObjects, ITEMS } from './items.js';
 import { buildToyStage } from '../stages/toy.js';
+import { buildDinoStage } from '../stages/dino.js';
 const THREE = window.THREE;
 const LAPS = 4, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE = 1.5;
-const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66] };
+const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64] };
 const DIFF = { easy: { pace: 0.9, rubber: 0.10 }, medium: { pace: 0.97, rubber: 0.07 }, high: { pace: 1.03, rubber: 0.05 } };
-const RIVALS = [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]];
-const GAP_START = GAP[0] * LAPLEN, GAP_END = GAP[1] * LAPLEN;
+const STAGEDEF = {
+  toy: { build: buildToyStage, boss: 'monkey', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
+  dino: { build: buildDinoStage, boss: 'trex', rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
+};
+let GAP_START = 0, GAP_END = 0;
 const ord = n => n + (['th', 'st', 'nd', 'rd'][n > 3 ? 0 : n] || 'th');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createRace(ctx, stageId) {
   const { scene, camera, ui, go } = ctx;
-  const stage = buildToyStage(scene);
+  setTrack(stageId); GAP_START = GAP[0] * LAPLEN; GAP_END = GAP[1] * LAPLEN;
+  const SD = STAGEDEF[stageId] || STAGEDEF.toy, RIVALS = SD.rivals;
+  const stage = SD.build(scene);
   const diff = DIFF[Save.data.difficulty || 'medium'];
   const root = new THREE.Group(); scene.add(root);
   const fx = T.Particles(root, 220); let fxT = 0;
@@ -27,7 +33,7 @@ export function createRace(ctx, stageId) {
   /* ---------- cars ---------- */
   const cars = [];
   function addCar(type, name, ai, skill, slot) {
-    const mesh = T.makeCar(type, !ai); const sc = type === 'monkey' ? 1.8 : CAR_SCALE; mesh.g.scale.setScalar(sc); root.add(mesh.g);
+    const mesh = T.makeCar(type, !ai); const sc = type === SD.boss ? 1.8 : CAR_SCALE; mesh.g.scale.setScalar(sc); root.add(mesh.g);
     if (ai && DRIVER[type]) seatChar(mesh, DRIVER[type][0](), DRIVER[type][1]);
     if (!ai && mesh.kid) T.buildFace(mesh.kid.face, 'shout');
     const c = { type, name, ai, skill, mesh, sc, s: -4 - Math.floor(slot / 3) * 5.5, lat: (slot % 3 - 1) * 3.6, v: 0, vLat: 0, yOff: 0, vy: 0, air: false, boost: 0.35, boostT: 0, pen: 0, lap: 1, fin: false, ft: 0, lapT0: 0, bestLap: 1e9, target: 0, tChange: 0, hold: 0, lastSafe: 0, hopped: false, yaw: 0, phi: 0 };
@@ -44,7 +50,7 @@ export function createRace(ctx, stageId) {
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
-  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400' };
+  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff' };
   const nm = c => c.ai ? c.name : 'Kaustubh';
   const board = document.createElement('div'); board.className = 'sb'; hud.appendChild(board);
   const rows = new Map(); cars.forEach(c => { const r = document.createElement('div'); r.className = 'sr' + (c.ai ? '' : ' me'); r.style.setProperty('--c', COL[c.type] || '#999'); r.innerHTML = `<i class="av">${AV[c.type] || '🙂'}</i><span>${nm(c)}</span><b>1</b>`; board.appendChild(r); rows.set(c, { el: r, n: r.querySelector('b'), last: 0 }); });

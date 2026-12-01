@@ -42,7 +42,7 @@ const PADS_ALL = [
 ];
 
 // Stage touch-zones are switched on per stage when that stage is built (M2+). No labels or circles in the house.
-const ACTIVE = new Set(['toy']);
+const ACTIVE = new Set(['toy', 'dino']);
 let lastSpot = null;   // where Kaustubh stood when he left, so Back Home returns there
 const PADS = PADS_ALL.filter(p => ACTIVE.has(p.id));
 
