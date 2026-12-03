@@ -18,7 +18,7 @@ const WEIGHTS = [{ bubble: 3, banana: 3, shoe: 1, ball: 1, glove: 1 }, { glove: 
 const HITS = {   // stun seconds, hop, label colour and word
   ball: { stun: 1.3, vy: 0, txt: 'OUCH!' }, clown: { stun: 1.2, vy: 7, txt: 'BOING!' }, banana: { stun: 1.7, vy: 6, txt: 'SLIP!', spin: 20 },
   duck: { stun: 1.0, vy: 5, txt: 'QUACK!' }, drum: { stun: 1.6, vy: 12, txt: 'BOOM!' }, roar: { stun: 1.3, vy: 3, txt: 'ROAAAR!' },
-  bonk: { stun: 1.4, vy: 14, txt: 'BONK!' }, zap: { stun: 0.9, vy: 3, txt: 'ZAP!', spin: 16 }, pup: { stun: 1.0, vy: 4, txt: 'WOOF!', spin: 18 }, static: { stun: 0.5, vy: 2, txt: 'STATIC!' }, glove: { stun: 1.6, vy: 9, txt: 'POW!', shove: 14 },
+  bonk: { stun: 1.4, vy: 14, txt: 'BONK!' }, zap: { stun: 0.9, vy: 3, txt: 'ZAP!', spin: 16 }, pup: { stun: 1.0, vy: 4, txt: 'WOOF!', spin: 18 }, static: { stun: 0.5, vy: 2, txt: 'STATIC!' }, pom: { stun: 0.9, vy: 5, txt: 'BOOF!' }, paw: { stun: 1.1, vy: 4, txt: 'SWAT!', spin: 16 }, pillow: { stun: 1.2, vy: 6, txt: 'FWUMP!' }, glove: { stun: 1.6, vy: 9, txt: 'POW!', shove: 14 },
 };
 
 /* ---- shared art ---- */

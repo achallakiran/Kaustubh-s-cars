@@ -13,15 +13,20 @@ import { buildToyStage } from '../stages/toy.js';
 import { buildDinoStage } from '../stages/dino.js';
 import { buildGadgetStage } from '../stages/gadgets.js';
 import { makeBot } from '../voxel/gadgetbots.js';
+import { buildSofaStage } from '../stages/sofa.js';
+import { makeSofaChar } from '../voxel/sofabots.js';
 const THREE = window.THREE;
 let LAPS = 4; const VLOOP = 8.8, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE = 1.5;
-const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64], bot: [() => makeBot('king'), 0.62], spk: [() => makeBot('spk'), 0.62], tvh: [() => makeBot('tvh'), 0.62], volt: [() => makeBot('volt'), 0.62] };
+const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64], bot: [() => makeBot('king'), 0.62], spk: [() => makeBot('spk'), 0.62], tvh: [() => makeBot('tvh'), 0.62], volt: [() => makeBot('volt'), 0.62], rmt: [() => makeSofaChar('remote'), 0.6], pil: [() => makeSofaChar('pillow'), 0.6], tas: [() => makeSofaChar('yarn'), 0.6], pop: [() => makeSofaChar('popcorn'), 0.62] };
 const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05 } };
 const STAGEDEF = {
   loop: { build: buildLoopStage, laps: 3, boss: 'gp0', rivals: [['gp0', 'Varenne', 1.0, 'defender'], ['gp1', 'Okoye', 0.97, 'aggressive'], ['gp2', 'Holmström', 0.94, 'smooth'], ['gp3', 'Marsh', 0.91, 'rookie']], runners: { gp0: { k: 'gp', team: 0, sc: 0.85 }, gp1: { k: 'gp', team: 2, sc: 0.85 }, gp2: { k: 'gp', team: 1, sc: 0.85 }, gp3: { k: 'gp', team: 4, sc: 0.85 } } },
   gadgets: { build: buildGadgetStage, laps: 3, camLift: 3.4, boss: 'bot', rivals: [['bot', 'Robot King', 1.0, 'defender'], ['spk', 'Woofer', 0.97, 'aggressive'], ['tvh', 'Telly', 0.94, 'smooth'], ['volt', 'Sparky', 0.91, 'rookie']],
     lines: { defender: ['Bow to the King of Gadgets!', 'My grid, my rules.', 'Feel the static, Kaustubh!'], aggressive: ['Turn it UP!', 'Bass drop, coming through!', 'Move it, little car!'], smooth: ['Signal is clear.', 'Smooth like a remote.', 'Steady picture.'], rookie: ['Ooh, the TV is looking at me!', 'Bzzt! Is that a dog?!', 'Sparks! SPARKS!'] },
     oops: { defender: 'Static got you!', aggressive: 'Ha! ZAPPED!', smooth: 'Watch the red rings.', rookie: 'Ouch, that looked tingly!' } },
+  sofa: { build: buildSofaStage, laps: 3, absAir: true, fall: -3.2, camLift: 2.0, boss: 'rmt', rivals: [['rmt', 'Remote Royale', 1.0, 'defender'], ['pil', 'Pillow Puff', 0.97, 'aggressive'], ['tas', 'Tassel', 0.94, 'smooth'], ['pop', 'Popcorn', 0.91, 'rookie']],
+    lines: { defender: ['Channel change: you lose!', 'I control this sofa.', 'Pause. Rewind. Pass!'], aggressive: ['Pillow fight!', 'Fluff coming through!', 'Squish squash, move it!'], smooth: ['Soft and steady.', 'Bounce, land, smile.', 'Comfy line.'], rookie: ['Pop! Pop! Whee!', 'So many cushions!', 'Is the cat awake?!'] },
+    oops: { defender: 'Stay on the cushions, Kaustubh!', aggressive: 'Ha! Into the cushion gap!', smooth: 'Hit the glowing cushion next time.', rookie: 'Ooh, I see coins down there!' } },
   toy: { build: buildToyStage, boss: 'monkey', rivals: [['monkey', 'Cymbal', 1.0], ['clown', 'Boing', 0.96], ['soldier', 'Tin', 0.93], ['duck', 'Quacker', 0.9]] },
   dino: { build: buildDinoStage, fall: -4.2, boss: 'trex', runners: { trex: { k: 'rex', sc: 1.35, o: {} }, tric: { k: 'stego', sc: 1.5, o: { col: 0x4da6ff, plateA: 0xffffff, plateB: 0xffd23f, band: 0xff5d73 } }, stego: { k: 'stego', sc: 1.5, o: { hat: true } }, ptero: { k: 'stego', sc: 1.5, o: { col: 0xe58bd8, glasses: true, plateA: 0x7fe0ff, plateB: 0xffffff } } }, rivals: [['trex', 'Rexy', 1.0], ['tric', 'Trixie', 0.96], ['stego', 'Stompy', 0.93], ['ptero', 'Wingo', 0.9]] },
 };
@@ -34,7 +39,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createRace(ctx, stageId) {
   const { scene, camera, ui, go } = ctx;
-  const stageKey = stageId === 'hot' ? 'loop' : stageId; setTrack(stageKey); GP = GAPS.map(g => ({ A: g.a * LAPLEN, B: g.b * LAPLEN, l0: g.l0, l1: g.l1 }));
+  const stageKey = stageId === 'hot' ? 'loop' : stageId; setTrack(stageKey); GP = GAPS.map(g => ({ A: g.a * LAPLEN, B: g.b * LAPLEN, l0: g.l0, l1: g.l1, k: g.k, vy: g.vy }));
   const SD = STAGEDEF[stageKey] || STAGEDEF.toy, RIVALS = SD.rivals; FALL = SD.fall || -1.3; LAPS = SD.laps || 4;
   const stage = SD.build(scene);
   const diff = DIFF[Save.data.difficulty || 'medium'];
@@ -63,7 +68,7 @@ export function createRace(ctx, stageId) {
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
-  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅', gp0: '🏎️', gp1: '🏎️', gp2: '🏎️', gp3: '🏎️', bot: '🤖', spk: '🔊', tvh: '📺', volt: '⚡' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff', gp0: '#d81e1e', gp1: '#ffd400', gp2: '#1e9fe6', gp3: '#ff7a12', bot: '#5b3fd6', spk: '#26283a', tvh: '#ff4fd8', volt: '#2f6fe0' };
+  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅', gp0: '🏎️', gp1: '🏎️', gp2: '🏎️', gp3: '🏎️', bot: '🤖', spk: '🔊', tvh: '📺', volt: '⚡', rmt: '📱', pil: '🛋️', tas: '🧶', pop: '🍿' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff', gp0: '#d81e1e', gp1: '#ffd400', gp2: '#1e9fe6', gp3: '#ff7a12', bot: '#5b3fd6', spk: '#26283a', tvh: '#ff4fd8', volt: '#2f6fe0', rmt: '#3a3d52', pil: '#ff8fb8', tas: '#a98cff', pop: '#ffd23f' };
   const nm = c => c.ai ? c.name : 'Kaustubh';
   const radioEl = document.createElement('div'); radioEl.style.cssText = 'position:absolute;left:18px;top:92px;max-width:340px;font:800 17px/1.2 system-ui,sans-serif;color:#1d1d3a;background:#fff;padding:8px 14px;border-radius:16px 16px 16px 4px;border:3px solid #1d1d3a;box-shadow:0 3px 0 rgba(0,0,0,.25);opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:6'; hud.appendChild(radioEl);
   let radioCd = 3, radioT = 0;
@@ -179,26 +184,34 @@ export function createRace(ctx, stageId) {
     const road = hasRoad(u); let gOff = 0, kick = false;
     if (inLoop) { c.air = false; c.yOff = 0; c.vy = 0; c.s += c.v * dt; c.prevSlope = undefined; return; }
     for (const g of GP) if (dd > g.A - RAMP_L - 0.5 && dd < g.A + 0.2) {
-      if (g.l0 == null) { if (c.v > 8 && dd > g.A - 1.5 && dd < g.A - 0.2) kick = 8.6; }
-      else if (c.lat >= g.l0 && c.lat <= g.l1) { const f = clamp((dd - (g.A - RAMP_L)) / RAMP_L, 0, 1); gOff = RAMP_H * f; if (c.v > 3 && dd > g.A - 0.9 && dd < g.A - 0.1) kick = RAMP_VY; }
-      break;
+      if (g.l0 == null) { if (c.v > 8 && dd > g.A - 1.5 && dd < g.A - 0.2) kick = 8.6; break; }
+      else if (c.lat >= g.l0 && c.lat <= g.l1) { const f = clamp((dd - (g.A - RAMP_L)) / RAMP_L, 0, 1);
+        if (g.k === 'cushion') { gOff = 0.55 * Math.sin(f * Math.PI); if (c.v > 2 && dd > g.A - 0.9 && dd < g.A - 0.1 && !c.air) { kick = g.vy || 26; c.v = Math.max(c.v, 10); if (stage.onBounce) stage.onBounce(c, g); if (!c.ai) Audio.tone(180, 0.35, 'sine', 0.4, 520); } }   // bouncy cushion: big launch up to the next level
+        else { gOff = RAMP_H * f; if (c.v > 3 && dd > g.A - 0.9 && dd < g.A - 0.1) kick = RAMP_VY; }
+        break; }
     }
     if (!c.air && wantJump && road) { c.vy = 9.5; c.air = true; Audio.tone(520, 0.12, 'sine', 0.3, 300); }
     if (!c.air && kick) { c.vy = kick; c.air = true; if (kick > 10) { burst(c, 10); if (!c.ai) Audio.tone(440, 0.25, 'triangle', 0.25, 880); } }
     // crests: when the ground drops away faster than the car can follow, it takes off (arcade rule)
     if (!c.air && c.v > 6 && c.prevSlope !== undefined) { const rel = c.v * (c.prevSlope - c.slope); if (rel > 0.3) { c.vy = Math.min(6, rel * 4); c.air = true; } }
     c.prevSlope = c.slope;
-    if (!road && !c.drop && c.yOff < 0.8) { c.drop = true; c.air = true; c.vy = Math.min(c.vy, -3); }   // road ended under a low car: it drops into the crack, however fast it was going
+    if (!road && !c.drop && c.yOff < 0.8 && !SD.absAir) { c.drop = true; c.air = true; c.vy = Math.min(c.vy, -3); }   // (on stepped tracks the car simply falls and meets the step face instead)   // road ended under a low car: it drops into the crack, however fast it was going
     if (!c.air && !road) { c.air = true; c.vy = 0; }
-    if (c.air) { c.vy -= GRAV * dt; c.yOff += c.vy * dt; if (c.drop) c.v *= 1 - 0.6 * dt; if (c.yOff <= gOff && road && !c.drop) { c.yOff = gOff; c.vy = 0; c.air = false; } } else c.yOff = gOff;
+    if (c.air) { c.vy -= GRAV * dt;
+      if (SD.absAir) {   // flight keeps the car's real height, so it can land on a higher road; meeting the face of a higher step is a miss
+        const ry = sampleAt(d).y; if (c.ay == null) c.ay = ry + c.yOff; c.ay += c.vy * dt; c.yOff = c.ay - ry;
+        if (road && !c.drop && c.yOff < -0.7) { c.drop = true; c.s -= 2.5 + c.v * dt; c.v = 0; c.vy = Math.min(c.vy, -2); if (!c.ai) { Audio.tone(140, 0.2, 'square', 0.25, -60); shakeT = 0.25; } }
+      } else c.yOff += c.vy * dt;
+      if (c.drop) c.v *= 1 - 0.6 * dt; if (c.yOff <= gOff && road && !c.drop) { c.yOff = gOff; c.vy = 0; c.air = false; c.ay = null; if (SD.absAir && !c.ai) Audio.tone(240, 0.12, 'sine', 0.25, -120); } } else { c.yOff = gOff; c.ay = null; }
     if (c.yOff < FALL && (!road || c.drop) || c.yOff < FALL - 5) {   c.drop = false;   // fell into a gap: respawn before its ramp with a 2 s penalty
       const fg = GP.find(g => dd > g.A - RAMP_L - 12 && dd < g.B + 8) || GP[0];
-      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.prevSlope = undefined; if (!c.ai) Audio.back();
+      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.ay = null; c.drop = false; c.prevSlope = undefined; if (!c.ai) { Audio.back(); if (SD.absAir) sayStyle(cars.find(q => q.ai && q.style === 'aggressive') || cars[1], 'oops'); }
     }
     // boost fill + pads
     c.boost = Math.min(1, c.boost + Math.max(0, c.v) * dt * 0.0045 * (boosting ? 0 : 1));
     for (const bu of BOOST_PADS) { const pd = bu * LAPLEN; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
     for (const g of GP) if (g.l0 != null && c.lat >= g.l0 && c.lat <= g.l1) { const pd = g.A - 16; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
+    if (SD.absAir && c.air) { const pn = sampleAt(d); c.s += c.v * dt / Math.max(0.12, Math.hypot(pn.fx, pn.fz)); } else   // in flight the car covers ground horizontally (a steep step in the table is not extra road)
     c.s += c.v * dt;
   }
 
@@ -263,7 +276,7 @@ export function createRace(ctx, stageId) {
       if (inL) { const pb = sampleAt(dC - bk); tx = pb.x + pb.lx * la + pb.ux * upk; ty = pb.y + pb.ly * la + pb.uy * upk; tz = pb.z + pb.lz * la + pb.uz * upk; }   // inside a loop: ride the curve behind the car
       else { tx = c.px - c.F.x * bk + c.U.x * upk; ty = c.py - c.F.y * bk + c.U.y * upk; tz = c.pz - c.F.z * bk + c.U.z * upk; }                                   // elsewhere: behind the car in its own frame (no hanging over a loop just left)
       const pf = sampleAt(dC + 7), lk = inL ? 1.2 : (SD.camLift || 1.2); camLook.set(pf.x + pf.lx * la + pf.ux * lk, pf.y + pf.ly * la + pf.uy * lk, pf.z + pf.lz * la + pf.uz * lk);
-      if (camPos.lengthSq() === 0) camPos.set(tx, ty, tz); const kk = Math.min(1, dt * (inL ? 12 : 7)); camPos.x += (tx - camPos.x) * kk; camPos.y += (ty - camPos.y) * Math.min(1, dt * (inL ? 12 : 5)); camPos.z += (tz - camPos.z) * kk;
+      if (camPos.lengthSq() === 0) camPos.set(tx, ty, tz); const kk = Math.min(1, dt * (inL ? 12 : 7)); camPos.x += (tx - camPos.x) * kk; camPos.y += (ty - camPos.y) * Math.min(1, dt * (inL ? 12 : SD.absAir && c.air ? 9 : 5)); camPos.z += (tz - camPos.z) * kk;
       camera.position.copy(camPos); if (shakeT > 0) { shakeT -= 1 / 60; camera.position.add(wp.set((Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9, (Math.random() - .5) * 0.9)); } if (c.boostT > 0) camera.position.add(wp.set((Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22, (Math.random() - .5) * 0.22));
       camera.up.copy(camU); camera.lookAt(camLook);
       const sp2 = clamp((c.v - 10) / 9, 0, 1); sl.style.opacity = sp2 * 0.9; sl.style.transform = 'rotate(' + (Math.random() * 6) + 'deg) scale(' + (1.25 + (c.boostT > 0 ? .25 : 0)) + ')';

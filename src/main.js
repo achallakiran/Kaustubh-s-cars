@@ -32,6 +32,7 @@ function go(next) {
     else if (next === 'stage:toy') state = createRace(ctx, 'toy');
     else if (next === 'stage:dino') state = createRace(ctx, 'dino');
     else if (next === 'stage:gadgets') state = createRace(ctx, 'gadgets');
+    else if (next === 'stage:sofa') state = createRace(ctx, 'sofa');
     else if (next === 'stage:loop' || next === 'stage:hot') state = createRace(ctx, next === 'stage:hot' ? 'hot' : 'loop');
     else state = createStub(ctx, STAGES[next.split(':')[1]]?.name || next);
     fade.classList.remove('on');
