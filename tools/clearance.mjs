@@ -1,10 +1,10 @@
 // Track clearance audit for the Loop-de-Loop Speedway.
 // Two pieces of track that are >= MINPATH metres apart along the path must not touch:
 // either their edges are >= GAP metres apart sideways, or they are >= VSEP metres apart in height.
-// Run: node tools/clearance.mjs [loop|gadget]   (exit code 1 when there are violations)
+// Run: node tools/clearance.mjs [loop|gadget|sofa|fridge]   (exit code 1 when there are violations)
 globalThis.window = globalThis.window || { THREE: {} };
 const which = process.argv[2] || 'loop';
-const build = which === 'gadget' ? (await import('../src/race/gadgetTrack.js')).buildGadgetTable : (await import('../src/race/loopTrack.js')).buildLoopTable;
+const build = which === 'gadget' ? (await import('../src/race/gadgetTrack.js')).buildGadgetTable : which === 'fridge' ? (await import('../src/race/fridgeTrack.js')).buildFridgeTable : which === 'sofa' ? (await import('../src/race/sofaTrack.js')).buildSofaTable : (await import('../src/race/loopTrack.js')).buildLoopTable;
 const MINPATH = 30, GAP = 1.5, VSEP = 6;
 const r = build(), T = r.TABLE, N = T.length, step = r.LAPLEN / N, skip = Math.round(MINPATH / step);
 const bad = new Map();

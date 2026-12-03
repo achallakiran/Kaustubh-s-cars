@@ -42,7 +42,7 @@ const PADS_ALL = [
 ];
 
 // Stage touch-zones are switched on per stage when that stage is built (M2+). No labels or circles in the house.
-const ACTIVE = new Set(['toy', 'dino', 'hot', 'gadgets', 'sofa']);
+const ACTIVE = new Set(['toy', 'dino', 'hot', 'gadgets', 'sofa', 'fridge']);
 let lastSpot = null;   // where Kaustubh stood when he left, so Back Home returns there
 const PADS = PADS_ALL.filter(p => ACTIVE.has(p.id));
 
@@ -146,7 +146,7 @@ export function createHouse(ctx) {
     { id: 'toy', lv: 0, x: 8, z: -3.2, r: 4.4, t: 'That evil monkey won\'t let me pass! I need to beat him in his race!' },
     { id: 'dino', lv: 0, x: 14, z: -3.2, r: 4.2, t: 'Rawr! The dino wants a race? Bring it on!' },
     { id: 'hot', lv: 0, x: 13, z: 1.4, r: 4.2, t: 'Loops! Real loop-the-loops! I need speed to get over the top!' },
-    { id: 'fridge', lv: 0, x: -11, z: -2.4, r: 4, t: 'Brrr… the Snowman Chef guards the fridge. I will race him!' },
+    { id: 'fridge', lv: 0, x: -11, z: -2.4, r: 4, t: 'Brrr… the Broccoli Boss rules the fridge. Careful, it is slippery in there!' },
     { id: 'gadgets', lv: 0, x: -1.2, z: -3.6, r: 4.4, t: 'The Robot King thinks he is the fastest. Not for long!' },
     { id: 'door', lv: 1, x: 10.5, z: -4, r: 3.4, t: 'STAY OUT? Hmm… I will need a key for that door.' },
   ].map(z => ({ ...z, inside: false, cool: 0 }));

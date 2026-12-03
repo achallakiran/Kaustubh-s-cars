@@ -15,15 +15,20 @@ import { buildGadgetStage } from '../stages/gadgets.js';
 import { makeBot } from '../voxel/gadgetbots.js';
 import { buildSofaStage } from '../stages/sofa.js';
 import { makeSofaChar } from '../voxel/sofabots.js';
+import { buildFridgeStage } from '../stages/fridge.js';
+import { makeProduce } from '../voxel/produce.js';
 const THREE = window.THREE;
 let LAPS = 4; const VLOOP = 8.8, LAT_MAX = TW / 2 - 1.25, GRAV = 32, CAR_SCALE = 1.5;
-const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64], bot: [() => makeBot('king'), 0.62], spk: [() => makeBot('spk'), 0.62], tvh: [() => makeBot('tvh'), 0.62], volt: [() => makeBot('volt'), 0.62], rmt: [() => makeSofaChar('remote'), 0.6], pil: [() => makeSofaChar('pillow'), 0.6], tas: [() => makeSofaChar('yarn'), 0.6], pop: [() => makeSofaChar('popcorn'), 0.62] };
-const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05 } };
+const DRIVER = { monkey: [makeMonkey, 0.66], clown: [makeClown, 0.6], soldier: [makeSoldier, 0.62], duck: [makeDuckie, 0.66], trex: [() => makeDino('trex'), 0.7], tric: [() => makeDino('tric'), 0.64], stego: [() => makeDino('stego'), 0.64], ptero: [() => makeDino('ptero'), 0.64], bot: [() => makeBot('king'), 0.62], spk: [() => makeBot('spk'), 0.62], tvh: [() => makeBot('tvh'), 0.62], volt: [() => makeBot('volt'), 0.62], rmt: [() => makeSofaChar('remote'), 0.6], pil: [() => makeSofaChar('pillow'), 0.6], tas: [() => makeSofaChar('yarn'), 0.6], pop: [() => makeSofaChar('popcorn'), 0.62], brc: [() => makeProduce('broccoli'), 0.6], crt: [() => makeProduce('carrot'), 0.6], tom: [() => makeProduce('tomato'), 0.62], stb: [() => makeProduce('strawberry'), 0.62], pea: [() => makeProduce('pea'), 0.62] };
+const DIFF = { easy: { pace: 0.9, rubber: 0.10, miss: 0.18, drift: 0.75 }, medium: { pace: 0.97, rubber: 0.07, miss: 0.10, drift: 1 }, high: { pace: 1.03, rubber: 0.05, miss: 0.05, drift: 1.1 } };
 const STAGEDEF = {
   loop: { build: buildLoopStage, laps: 3, boss: 'gp0', rivals: [['gp0', 'Varenne', 1.0, 'defender'], ['gp1', 'Okoye', 0.97, 'aggressive'], ['gp2', 'Holmström', 0.94, 'smooth'], ['gp3', 'Marsh', 0.91, 'rookie']], runners: { gp0: { k: 'gp', team: 0, sc: 0.85 }, gp1: { k: 'gp', team: 2, sc: 0.85 }, gp2: { k: 'gp', team: 1, sc: 0.85 }, gp3: { k: 'gp', team: 4, sc: 0.85 } } },
   gadgets: { build: buildGadgetStage, laps: 3, camLift: 3.4, boss: 'bot', rivals: [['bot', 'Robot King', 1.0, 'defender'], ['spk', 'Woofer', 0.97, 'aggressive'], ['tvh', 'Telly', 0.94, 'smooth'], ['volt', 'Sparky', 0.91, 'rookie']],
     lines: { defender: ['Bow to the King of Gadgets!', 'My grid, my rules.', 'Feel the static, Kaustubh!'], aggressive: ['Turn it UP!', 'Bass drop, coming through!', 'Move it, little car!'], smooth: ['Signal is clear.', 'Smooth like a remote.', 'Steady picture.'], rookie: ['Ooh, the TV is looking at me!', 'Bzzt! Is that a dog?!', 'Sparks! SPARKS!'] },
     oops: { defender: 'Static got you!', aggressive: 'Ha! ZAPPED!', smooth: 'Watch the red rings.', rookie: 'Ouch, that looked tingly!' } },
+  fridge: { build: buildFridgeStage, laps: 3, fall: -3.2, camLift: 1.6, boss: 'brc', rivals: [['brc', 'Broccoli Boss', 1.0, 'defender'], ['crt', 'Carrot', 0.97, 'aggressive'], ['tom', 'Tomato', 0.95, 'smooth'], ['stb', 'Strawberry', 0.93, 'smooth'], ['pea', 'Pea Pod', 0.9, 'rookie']],
+    lines: { defender: ['Stay fresh, stay ahead!', 'This fridge is my kingdom.', 'Brake, little car, brake!'], aggressive: ['Crunch time!', 'Carrot rocket, coming through!', 'Out of my lane!'], smooth: ['Cool and steady.', 'Ice is nice if you go slow.', 'Easy on the bends.'], rookie: ['Whee, so slippy!', 'Cold cold cold!', 'Peas be careful!'] },
+    oops: { defender: 'Too fast on the ice!', aggressive: 'Ha! Slid right off!', smooth: 'Brake before the icy bends.', rookie: 'Oh no, the edge broke off!' } },
   sofa: { build: buildSofaStage, laps: 3, absAir: true, fall: -3.2, camLift: 2.0, boss: 'rmt', rivals: [['rmt', 'Remote Royale', 1.0, 'defender'], ['pil', 'Pillow Puff', 0.97, 'aggressive'], ['tas', 'Tassel', 0.94, 'smooth'], ['pop', 'Popcorn', 0.91, 'rookie']],
     lines: { defender: ['Channel change: you lose!', 'I control this sofa.', 'Pause. Rewind. Pass!'], aggressive: ['Pillow fight!', 'Fluff coming through!', 'Squish squash, move it!'], smooth: ['Soft and steady.', 'Bounce, land, smile.', 'Comfy line.'], rookie: ['Pop! Pop! Whee!', 'So many cushions!', 'Is the cat awake?!'] },
     oops: { defender: 'Stay on the cushions, Kaustubh!', aggressive: 'Ha! Into the cushion gap!', smooth: 'Hit the glowing cushion next time.', rookie: 'Ooh, I see coins down there!' } },
@@ -39,7 +44,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createRace(ctx, stageId) {
   const { scene, camera, ui, go } = ctx;
-  const stageKey = stageId === 'hot' ? 'loop' : stageId; setTrack(stageKey); GP = GAPS.map(g => ({ A: g.a * LAPLEN, B: g.b * LAPLEN, l0: g.l0, l1: g.l1, k: g.k, vy: g.vy }));
+  const stageKey = stageId === 'hot' ? 'loop' : stageId; setTrack(stageKey); GP = GAPS.map(g => ({ A: g.a * LAPLEN, B: g.b * LAPLEN, l0: g.l0, l1: g.l1, k: g.k, vy: g.vy, half: g.half, safe: g.safe }));
   const SD = STAGEDEF[stageKey] || STAGEDEF.toy, RIVALS = SD.rivals; FALL = SD.fall || -1.3; LAPS = SD.laps || 4;
   const stage = SD.build(scene);
   const diff = DIFF[Save.data.difficulty || 'medium'];
@@ -58,7 +63,7 @@ export function createRace(ctx, stageId) {
     cars.push(c); return c;
   }
   const player = addCar(Save.data.car || 'zoomy', 'Kaustubh', false, 1, 4);
-  RIVALS.forEach((r, i) => { const c = addCar(r[0], r[1], true, r[2], [0, 1, 2, 3][i]); c.style = r[3] || ''; });
+  RIVALS.forEach((r, i) => { const c = addCar(r[0], r[1], true, r[2], [0, 1, 2, 3, 5, 6, 7][i]); c.style = r[3] || ''; });
   const pv = Save.data.car === 'hoppy' ? 1 : 1; const VMAX = 10.5, VBOOST = 19, ACC = 2.6;
 
   let objsApi = null; /* created after HUD */
@@ -68,7 +73,7 @@ export function createRace(ctx, stageId) {
   const hud = document.createElement('div'); hud.className = 'rhud'; ui.appendChild(hud);
   hud.innerHTML = `<div class="rl"><b class="lap">LAP 1/${LAPS}</b><span class="tm">0:00.00</span></div><div class="rp"><b>1st</b><small>/ ${cars.length}</small></div>
     <div class="rb"><i></i><span>BOOST</span></div><canvas class="mm" width="170" height="110"></canvas><div class="cd"></div><button class="rpause">II</button>`;
-  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅', gp0: '🏎️', gp1: '🏎️', gp2: '🏎️', gp3: '🏎️', bot: '🤖', spk: '🔊', tvh: '📺', volt: '⚡', rmt: '📱', pil: '🛋️', tas: '🧶', pop: '🍿' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff', gp0: '#d81e1e', gp1: '#ffd400', gp2: '#1e9fe6', gp3: '#ff7a12', bot: '#5b3fd6', spk: '#26283a', tvh: '#ff4fd8', volt: '#2f6fe0', rmt: '#3a3d52', pil: '#ff8fb8', tas: '#a98cff', pop: '#ffd23f' };
+  const AV = { zoomy: '🧒', monkey: '🐵', clown: '🤡', soldier: '💂', duck: '🦆', trex: '🦖', tric: '🦕', stego: '🐊', ptero: '🦅', gp0: '🏎️', gp1: '🏎️', gp2: '🏎️', gp3: '🏎️', bot: '🤖', spk: '🔊', tvh: '📺', volt: '⚡', rmt: '📱', pil: '🛋️', tas: '🧶', pop: '🍿', brc: '🥦', crt: '🥕', tom: '🍅', stb: '🍓', pea: '🫛' }, COL = { zoomy: '#e63946', monkey: '#b9783a', clown: '#4da6ff', soldier: '#2f6fe0', duck: '#ffc400', trex: '#58c26b', tric: '#4da6ff', stego: '#ff9a3c', ptero: '#b388ff', gp0: '#d81e1e', gp1: '#ffd400', gp2: '#1e9fe6', gp3: '#ff7a12', bot: '#5b3fd6', spk: '#26283a', tvh: '#ff4fd8', volt: '#2f6fe0', rmt: '#3a3d52', pil: '#ff8fb8', tas: '#a98cff', pop: '#ffd23f', brc: '#3f8f3a', crt: '#ff8a2a', tom: '#ff3a3a', stb: '#e8304a', pea: '#7fcf5a' };
   const nm = c => c.ai ? c.name : 'Kaustubh';
   const radioEl = document.createElement('div'); radioEl.style.cssText = 'position:absolute;left:18px;top:92px;max-width:340px;font:800 17px/1.2 system-ui,sans-serif;color:#1d1d3a;background:#fff;padding:8px 14px;border-radius:16px 16px 16px 4px;border:3px solid #1d1d3a;box-shadow:0 3px 0 rgba(0,0,0,.25);opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:6'; hud.appendChild(radioEl);
   let radioCd = 3, radioT = 0;
@@ -111,7 +116,7 @@ export function createRace(ctx, stageId) {
     if (c.peel) { const k = c.peel; c.mesh.g.position.set(k.x, k.y, k.z); c.mesh.g.rotation.set(k.t * 5, c.yaw + k.t * 3, k.t * 4, 'YXZ'); c.px = k.x; c.py = k.y; c.pz = k.z; return; }
     if (FRAMED) {
       const yo = c.yOff, px = p.x + p.lx * l + p.ux * yo, py = p.y + p.ly * l + p.uy * yo, pz = p.z + p.lz * l + p.uz * yo; c.mesh.g.position.set(px, py, pz);
-      const phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1; c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = Math.atan2(p.tx, p.tz) - c.phi;
+      const phi = Math.atan2(c.vLat, Math.max(5, c.v)) * 1.1 - (c.slideA || 0); c.phi += (phi - c.phi) * Math.min(1, dt * 10); c.yaw = Math.atan2(p.tx, p.tz) - c.phi;
       if (c.stun > 0) c.spinA += dt * (c.spinRate || 11); else c.spinA = 0;
       vX.set(-p.lx, -p.ly, -p.lz); vY.set(p.ux, p.uy, p.uz); vZ.set(p.fx, p.fy, p.fz); mBas.makeBasis(vX, vY, vZ); qBas.setFromRotationMatrix(mBas); qYaw.setFromAxisAngle(Y_UP, -c.phi + c.spinA); qBas.multiply(qYaw); c.mesh.g.quaternion.copy(qBas);
       const pit = -(c.air ? c.vy * 0.015 : 0) - (!c.air && c.yOff > 0.05 ? Math.atan(RAMP_H / RAMP_L) : 0); c.mesh.b.rotation.x = clamp(pit, -0.5, 0.5);
@@ -165,14 +170,18 @@ export function createRace(ctx, stageId) {
     if (c.ai) vmax *= c.rubber || 1;
     if (c.ai && c.loopZone) vmax = c.loopMiss ? Math.min(vmax, 6.5) : Math.max(vmax, 10.2);
     let a = (vmax - c.v) * (boosting ? 5.5 : ACC) * 0.6; if (c.v > vmax) a = (vmax - c.v) * 1.4;
-    if (wantBrake) a = c.v > 0.5 ? -16 : -3;
+    if (wantBrake) a = (c.v > 0.5 ? -16 : -3) * (c.grip != null && c.grip < 1 ? 0.55 + 0.45 * c.grip : 1);
     c.v += a * dt + (-c.slope * 6 * dt); if (c.v < -3) c.v = -3;
     if (inLoop && P0.lp > 0.22 && P0.lp < 0.85 && c.v < VLOOP && c.boostT <= 0.05 && !c.peel) {   // too slow to stay on the inside of the loop: peel off and fall
       (c.ai ? radio(c, ['Whoaaa!', 'Too slow!! Aaah!', 'Not the loop!'][(Math.random() * 3) | 0], true) : sayStyle(cars.find(q => q.ai && q.style === 'aggressive') || cars[1], 'oops')); c.peel = { x: c.px, y: c.py, z: c.pz, vx: P0.fx * c.v * 0.6, vy: P0.fy * c.v * 0.6 - 1, vz: P0.fz * c.v * 0.6, t: 0 }; c.stun = 0; if (!c.ai) { Audio.tone(300, 0.4, 'sawtooth', 0.3, -200); shakeT = 0.2; } return; }
     // steering
-    const latSp = 10.5 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1);
+    // surface grip (ice, frost, puddles) from the stage: low grip = slow steering response, sideways slide keeps going, and the car drifts to the outside of bends (more with speed^2)
+    const SF = stage.surface ? stage.surface(dd, c.lat, c) : null, grip = SF ? SF.grip : 1; c.grip = grip;
+    const latSp = 10.5 * (0.35 + 0.65 * Math.min(1, Math.abs(c.v) / 6)) * (z && z.k === 'goo' ? 0.7 : 1) * (0.45 + 0.55 * grip);
     if (Math.abs(c.lat) >= LMX - 0.02 && steer * c.lat < 0) c.vLat = steer * latSp * 0.8;   // pushing away from the rail leaves it at once
-    c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * 12); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
+    const kResp = 12 * (grip < 1 ? grip * grip * 0.8 + 0.06 : 1);
+    c.vLat += (steer * latSp - c.vLat) * Math.min(1, dt * kResp); if (z && z.k === 'goo') c.vLat += 1.2 * dt;
+    c.slideA = 0; if (grip < 0.999 && !c.air && SF && SF.kl) { const aD = -SF.kl * c.v * Math.abs(c.v) * (1 - grip) * (diff.drift || 1) * 10; c.vLat += aD * dt; c.slideA = clamp(-aD / 18, -0.6, 0.6); }
     c.lat += c.vLat * dt;
     if (Math.abs(c.lat) > LMX) { const sg = Math.sign(c.lat); if (c.vLat * sg > 0) { if (c.vLat * sg > 3 && !c.ai) Audio.tone(200, 0.05, 'square', 0.1); c.vLat = -c.vLat * 0.15; } c.lat = sg * LMX; c.v *= 1 - 0.12 * dt; if (c.v > 4) spark(c, sg); }
     if (!c.ai) {   // resting on the rail with no steering: after half a second ease back in to 2 m from it
@@ -181,9 +190,9 @@ export function createRace(ctx, stageId) {
       if (c.resc) { if (Math.abs(steer) > 0.15 || Math.abs(c.lat) < LMX - 2) { c.resc = false; c.railT = 0; } else c.lat -= Math.sign(c.lat) * 3.5 * dt; }
     }
     // jumping / air; ramps and gaps
-    const road = hasRoad(u); let gOff = 0, kick = false;
+    const road = hasRoad(u, c.lat); let gOff = 0, kick = false;
     if (inLoop) { c.air = false; c.yOff = 0; c.vy = 0; c.s += c.v * dt; c.prevSlope = undefined; return; }
-    for (const g of GP) if (dd > g.A - RAMP_L - 0.5 && dd < g.A + 0.2) {
+    for (const g of GP) if (!g.half && dd > g.A - RAMP_L - 0.5 && dd < g.A + 0.2) {
       if (g.l0 == null) { if (c.v > 8 && dd > g.A - 1.5 && dd < g.A - 0.2) kick = 8.6; break; }
       else if (c.lat >= g.l0 && c.lat <= g.l1) { const f = clamp((dd - (g.A - RAMP_L)) / RAMP_L, 0, 1);
         if (g.k === 'cushion') { gOff = 0.55 * Math.sin(f * Math.PI); if (c.v > 2 && dd > g.A - 0.9 && dd < g.A - 0.1 && !c.air) { kick = g.vy || 26; c.v = Math.max(c.v, 10); if (stage.onBounce) stage.onBounce(c, g); if (!c.ai) Audio.tone(180, 0.35, 'sine', 0.4, 520); } }   // bouncy cushion: big launch up to the next level
@@ -205,12 +214,12 @@ export function createRace(ctx, stageId) {
       if (c.drop) c.v *= 1 - 0.6 * dt; if (c.yOff <= gOff && road && !c.drop) { c.yOff = gOff; c.vy = 0; c.air = false; c.ay = null; if (SD.absAir && !c.ai) Audio.tone(240, 0.12, 'sine', 0.25, -120); } } else { c.yOff = gOff; c.ay = null; }
     if (c.yOff < FALL && (!road || c.drop) || c.yOff < FALL - 5) {   c.drop = false;   // fell into a gap: respawn before its ramp with a 2 s penalty
       const fg = GP.find(g => dd > g.A - RAMP_L - 12 && dd < g.B + 8) || GP[0];
-      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.ay = null; c.drop = false; c.prevSlope = undefined; if (!c.ai) { Audio.back(); if (SD.absAir) sayStyle(cars.find(q => q.ai && q.style === 'aggressive') || cars[1], 'oops'); }
+      c.s = Math.floor((startDist + c.s) / LAPLEN) * LAPLEN - startDist + (fg ? fg.A - RAMP_L - 4 : 0); c.yOff = 0; c.vy = 0; c.air = false; c.v = 0; c.vLat = 0; c.lat = fg && fg.half ? fg.safe : fg && fg.l0 != null ? (fg.l0 + fg.l1) / 2 : 0; c.pen = 2; c.ay = null; c.drop = false; c.prevSlope = undefined; if (!c.ai) { Audio.back(); if (SD.absAir || SD.oops) sayStyle(cars.find(q => q.ai && q.style === 'aggressive') || cars[1], 'oops'); }
     }
     // boost fill + pads
     c.boost = Math.min(1, c.boost + Math.max(0, c.v) * dt * 0.0045 * (boosting ? 0 : 1));
     for (const bu of BOOST_PADS) { const pd = bu * LAPLEN; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
-    for (const g of GP) if (g.l0 != null && c.lat >= g.l0 && c.lat <= g.l1) { const pd = g.A - 16; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
+    for (const g of GP) if (g.l0 != null && !g.half && c.lat >= g.l0 && c.lat <= g.l1) { const pd = g.A - 16; if (Math.abs(dd - pd) < Math.max(0.7, c.v * dt) && c.boostT < 0.8) { c.boostT = 1.3; burst(c, 14); if (!c.ai) Audio.tone(300, 0.3, 'sawtooth', 0.25, 600); } }
     if (SD.absAir && c.air) { const pn = sampleAt(d); c.s += c.v * dt / Math.max(0.12, Math.hypot(pn.fx, pn.fz)); } else   // in flight the car covers ground horizontally (a steep step in the table is not extra road)
     c.s += c.v * dt;
   }
@@ -218,7 +227,7 @@ export function createRace(ctx, stageId) {
   function ai(c, dt) {
     c.tChange -= dt; if (c.tChange <= 0) { c.target = (Math.random() * 2 - 1) * ((c.lmx || LAT_MAX) - 0.5); c.tChange = 1.5 + Math.random() * 2.5; }
     let tgt = c.target; const dA = ((startDist + c.s) % LAPLEN + LAPLEN) % LAPLEN; let near = null;
-    for (const g of GP) if (g.l0 != null && dA > g.A - 80 && dA < g.A + 1) { near = g; if (c.gapSeen !== g) { c.gapSeen = g; c.gapMiss = Math.random() < diff.miss; } }
+    for (const g of GP) if (g.l0 != null && !g.half && dA > g.A - 80 && dA < g.A + 1) { near = g; if (c.gapSeen !== g) { c.gapSeen = g; c.gapMiss = Math.random() < diff.miss; } }
     if (near && !c.gapMiss) tgt = (near.l0 + near.l1) / 2 + Math.sin(c.skill * 40) * 2.5;
     for (const o of cars) if (o !== c && o.s > c.s - 3.5 && o.s - c.s < 7 && Math.abs(o.lat - c.lat) < 2.0) { tgt = c.lat + (c.lat > o.lat ? 1 : -1) * 2.4; }
     if (near && !c.gapMiss) tgt = clamp(tgt, near.l0 + 1.3, near.l1 - 1.3);
@@ -227,7 +236,7 @@ export function createRace(ctx, stageId) {
       if (c.style === 'aggressive' && near2 && Math.abs(player.lat - c.lat) < 7) tgt = player.lat;                // shoulder-barges the player
       else if (c.style === 'defender' && dP < 0 && dP > -14 && !c.loopZone) tgt = player.lat;                    // covers the lane when you are right behind
       else if (c.style === 'smooth' && !near) tgt = tgt * 0.55; }
-    let avSlow = false; if (stage.aiAvoid) { const av = stage.aiAvoid(c, diff.miss); if (av) { tgt = av.lat; avSlow = av.slow; } }
+    let avSlow = false; if (stage.aiAvoid) { const av = stage.aiAvoid(c, diff.miss); if (av) { if (av.lat != null) tgt = av.lat; avSlow = av.slow || (av.vcap != null && c.v > av.vcap); } }
     const LMa = c.lmx || LAT_MAX; const steer = clamp((clamp(tgt, -LMa, LMa) - c.lat) * 1.6, -1, 1);
     const gap = player.s - c.s; c.rubber = 1 + clamp(gap / 90, -diff.rubber, diff.rubber * 1.2);
     c.hold -= dt; if (c.boost > 0.7 && c.hold <= 0 && c.v > 5) c.hold = 1.6; const wantB = (c.hold > 0 || (near && !c.gapMiss && near.A - dA < 22 && c.boost > 0.15)) && c.boost > 0.05;

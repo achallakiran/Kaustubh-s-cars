@@ -41,5 +41,8 @@ export function finishTable(raw, C) {
     T.push({ x: P[i].x, y: P[i].y, z: P[i].z, tx: f.x / hl, tz: f.z / hl, ty: f.y, fx: f.x, fy: f.y, fz: f.z, ux: U.x, uy: U.y, uz: U.z, lx: R.x, ly: R.y, lz: R.z, hw, lp: M[i].lp, li: M[i].li, u: i / N, d: i * LAPLEN / N });
   }
   const spans = []; { let s = -1, li = -1; for (let i = 0; i <= N; i++) { const v = i < N ? T[i].lp >= 0 : false, id = i < N ? T[i].li : -2; if (v && s < 0) { s = i; li = id; } else if ((!v || id !== li) && s >= 0) { spans.push({ a: s * LAPLEN / N, b: i * LAPLEN / N, li }); s = v ? i : -1; li = id; } } }
+  // signed curvature toward the driver's right (kl > 0: the road bends right), smoothed; used for sliding on low-grip surfaces
+  { const n = T.length, k = new Float32Array(n); for (let i = 0; i < n; i++) { const a = T[(i - 2 + n) % n], b = T[(i + 2) % n], t = T[i]; k[i] = ((b.fx - a.fx) * t.lx + (b.fy - a.fy) * t.ly + (b.fz - a.fz) * t.lz) / (4 * C.STEP); }
+    for (let i = 0; i < n; i++) { let s2 = 0; for (let j = -6; j <= 6; j++) s2 += k[(i + j + n) % n]; T[i].kl = s2 / 13; } }
   return { TABLE: T, LAPLEN, N, spans };
 }

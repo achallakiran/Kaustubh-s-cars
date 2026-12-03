@@ -3,6 +3,7 @@
 import { buildLoopTable } from './loopTrack.js';
 import { buildGadgetTable } from './gadgetTrack.js';
 import { buildSofaTable } from './sofaTrack.js';
+import { buildFridgeTable } from './fridgeTrack.js';
 const wrapd = (u, c) => ((u - c + 0.5) % 1 + 1) % 1 - 0.5;
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const plat = (u, c, fl, w) => { const d = Math.abs(wrapd(u, c)); return d <= fl ? 1 : d >= w ? 0 : 1 - sm01((d - fl) / (w - fl)); };
@@ -43,6 +44,8 @@ CFG.gadgets = { custom: true, build: buildGadgetTable, base: null, bridge: 0, st
   haz: { ball: [], pop: [], duck: [], drum: [], box: [0.17, 0.42, 0.66, 0.90], baby: false, boulder: false }, elev: () => 0 };
 CFG.sofa = { custom: true, build: buildSofaTable, base: null, bridge: 0, start: 0.975, pads: [0.10, 0.36, 0.62, 0.76], gaps: [], zones: [], laps: 3,
   haz: { ball: [], pop: [], duck: [], drum: [], box: [0.05, 0.27, 0.58, 0.83], baby: false, boulder: false }, elev: () => 0 };
+CFG.fridge = { custom: true, build: buildFridgeTable, base: null, bridge: 0, start: 0.965, pads: [0.08, 0.22, 0.88], gaps: [], zones: [], laps: 3,
+  haz: { ball: [], pop: [], duck: [], drum: [], box: [0.12, 0.45, 0.74, 0.93], baby: false, boulder: false }, elev: () => 0 };
 let cur = CFG.toy; const BRIDGE_H = () => cur.bridge;
 export let FRAMED = false, SPANS = [], LOOPS = [], EXTRA = {};
 export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, GAPS = [], START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
@@ -53,7 +56,7 @@ export function TP(u) {
   return { x: p[0], z: p[1], y: cur.elev(u), tx, tz, lx: -tz, lz: tx, u };
 }
 export const zoneAt = u => ZONES.find(z => u >= z.a && u < z.b);
-export const hasRoad = u => { for (const g of GAPS) if (u > g.a && u < g.b) return false; return true; };
+export const hasRoad = (u, lat) => { for (const g of GAPS) if (u > g.a && u < g.b && (!g.half || lat == null || (lat >= g.l0 && lat <= g.l1))) return false; return true; };   // half gaps: only the band [l0, l1] is missing
 const out = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lx: 1, lz: 0, u: 0, slope: 0 };
 // sample at distance d (wraps). Returns a shared object: copy values if you need to keep them.
 export function sampleAt(d) {
