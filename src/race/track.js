@@ -1,6 +1,7 @@
 // Toy-stage figure-8 track: analytic curve + arc-length table. Distances are metres along one lap.
 // Long figure-8 with S-bends (about 430 m a lap). Centerline is a lemniscate plus a sinusoidal sideways offset.
 import { buildLoopTable } from './loopTrack.js';
+import { buildGadgetTable } from './gadgetTrack.js';
 const wrapd = (u, c) => ((u - c + 0.5) % 1 + 1) % 1 - 0.5;
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const plat = (u, c, fl, w) => { const d = Math.abs(wrapd(u, c)); return d <= fl ? 1 : d >= w ? 0 : 1 - sm01((d - fl) / (w - fl)); };
@@ -35,10 +36,12 @@ const CFG = {
     elev: dElev,
   },
 };
-CFG.loop = { custom: true, base: null, bridge: 0, start: 0.955, pads: [], gaps: [], zones: [], laps: 3,
+CFG.loop = { custom: true, build: buildLoopTable, base: null, bridge: 0, start: 0.955, pads: [], gaps: [], zones: [], laps: 3,
   haz: { ball: [], pop: [], duck: [], drum: [], box: [0.30, 0.45, 0.58, 0.88, 0.95], baby: false, boulder: false }, elev: () => 0 };
+CFG.gadgets = { custom: true, build: buildGadgetTable, base: null, bridge: 0, start: 0.955, pads: [0.06, 0.30, 0.515, 0.80], gaps: [], zones: [], laps: 3,
+  haz: { ball: [], pop: [], duck: [], drum: [], box: [0.17, 0.42, 0.66, 0.90], baby: false, boulder: false }, elev: () => 0 };
 let cur = CFG.toy; const BRIDGE_H = () => cur.bridge;
-export let FRAMED = false, SPANS = [], LOOPS = [];
+export let FRAMED = false, SPANS = [], LOOPS = [], EXTRA = {};
 export let UC1 = 0.23, UC2 = 0.73, ZONES, GAP, GAPS = [], START_U, BOOST_PADS, HAZ, LAPLEN, TABLE, startDist, STEP = 0.5, N = 1, bridgeH = 9;
 export { bridgeH as BRIDGE_H };
 export function TP(u) {
@@ -64,8 +67,8 @@ export function sampleAt(d) {
 export function setTrack(id) {
   cur = CFG[id] || CFG.toy; bridgeH = cur.bridge; ZONES = cur.zones; START_U = cur.start; BOOST_PADS = cur.pads; HAZ = cur.haz;
   if (cur.custom) {
-    const r = buildLoopTable(); FRAMED = true; TABLE = r.TABLE; LAPLEN = r.LAPLEN; N = r.N; SPANS = r.spans; LOOPS = r.loops; startDist = START_U * LAPLEN;
-    BOOST_PADS = [...r.spans.map(sp => (((sp.a - 18) % LAPLEN) + LAPLEN) % LAPLEN / LAPLEN), 0.50, 0.80]; ZONES = []; GAPS = []; GAP = [2, 3]; return;
+    const r = cur.build(); FRAMED = true; TABLE = r.TABLE; LAPLEN = r.LAPLEN; N = r.N; SPANS = r.spans; LOOPS = r.loops; EXTRA = r; startDist = START_U * LAPLEN;
+    BOOST_PADS = cur.pads.length ? cur.pads : [...r.spans.map(sp => (((sp.a - 18) % LAPLEN) + LAPLEN) % LAPLEN / LAPLEN), 0.50, 0.80]; ZONES = []; GAPS = []; GAP = [2, 3]; return;
   }
   FRAMED = false; SPANS = [];
   if (id !== 'dino') { let best = 1e9; for (let i = 0; i <= 120; i++) for (let j = 0; j <= 120; j++) { const u = 0.17 + i * 0.001, v = 0.67 + j * 0.001, a = cur.base(u * TAU), b = cur.base(v * TAU), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < best) { best = d; UC1 = u; UC2 = v; } } }

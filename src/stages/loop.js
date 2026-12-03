@@ -29,7 +29,7 @@ function floorTex() {
 }
 
 // strip geometry along the table: each section gives [left, right] points; builds a quad strip with uv (u across, v along in metres/8)
-function strip(sections, uvScale) {
+export function strip(sections, uvScale) {
   const n = sections.length, pos = [], uv = [], idx = [];
   sections.forEach((s, i) => { pos.push(s[0][0], s[0][1], s[0][2], s[1][0], s[1][1], s[1][2]); const v = s.v * uvScale; uv.push(0, v, 1, v); if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;

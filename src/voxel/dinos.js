@@ -148,3 +148,5 @@ export function makeToyFan(kind = 0, seed = 0) {
   const m = P.mesh(), g = new THREE.Group(); g.add(m);
   return { g, update(t, near) { const sp = near ? 9 : 5, f = t * sp + seed * 1.7; g.position.y = Math.abs(Math.sin(f)) * (near ? 0.6 : 0.3); m.rotation.z = Math.sin(f) * 0.14; m.rotation.y = Math.sin(f * 0.5) * 0.25; } };
 }
+
+export { part };
